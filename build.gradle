@@ -475,6 +475,10 @@ android {
       applicationId = 'org.medicmobile.webapp.mobile.karnali'
     }
 
+    fairvoice {
+      dimension = 'brand'
+      applicationId = 'org.medicmobile.webapp.mobile.fairvoice'
+    }
   }
 
   splits {
