@@ -11,6 +11,11 @@ RM_KEY_OPTS = -i
 APKSIGNER = apksigner
 RANDOM_HEX = ${XXD} -p -c 256 /dev/urandom
 
+# Staging server where release APKs are published for Obtainium (see publish-staging)
+STAGING_SSH = tobias@msg-vox.com
+STAGING_DIR = /var/www/STAGING-APK
+STAGING_ABI = arm64-v8a
+
 # Public key from Google for signing .pepk files (is the same for all apps in the Play Store)
 GOOGLE_ENC_KEY = eb10fe8f7c7c9df715022017b00c6471f8ba8170b13049a11e6c09ffe3056a104a3bbe4ac5a955f4ba4fe93fc8cef27558a3eb9d2a529a2092761fb833b656cd48b9de6a
 
@@ -50,6 +55,16 @@ assemble-all: check-env
 
 assemble-all-debug:
 	${GRADLE} ${GRADLE_OPTS} assembleDebug
+
+# Upload the release APK to the staging server (STAGING_SSH:STAGING_DIR) with an
+# auto-incrementing 0.0.N version in the filename, so Obtainium detects updates.
+# The counter lives in staging/last_version.txt. Run together with assemble, e.g.:
+#   make org=fairvoice flavor=fairvoice assemble publish-staging
+publish-staging:
+	$(eval FLAVOR_LOWER := $(shell echo ${flavor} | tr [:upper:] [:lower:]))
+	$(eval APK := $(firstword $(wildcard build/outputs/apk/${FLAVOR_LOWER}/release/cht-android-*-${FLAVOR_LOWER}-${STAGING_ABI}-release.apk)))
+	$(if ${APK},,$(error No ${STAGING_ABI} release APK found for flavor "${FLAVOR_LOWER}". Build it first with "make org=${org} flavor=${flavor} assemble"))
+	./scripts/publish-staging.sh "${APK}" "${FLAVOR_LOWER}" "${STAGING_SSH}" "${STAGING_DIR}"
 
 bundle: check-env
 	ANDROID_KEYSTORE_PATH=${ANDROID_KEYSTORE_PATH} ANDROID_KEY_ALIAS=${ANDROID_KEY_ALIAS} \
