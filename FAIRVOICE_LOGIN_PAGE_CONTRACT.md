@@ -1,9 +1,9 @@
 # Fairvoice staging login page contract
 
 Captured from staging HTTP responses and live browser sessions on 2026-09-23.
-**This is still a partial contract.** Selector guarantees, previous-code
-invalidation after resend, and the intermediate redirect chain remain to be
-confirmed before login automation uses them.
+**This is still a partial contract.** Selector guarantees, the intermediate
+redirect chain, and expired-code behavior remain to be confirmed before login
+automation uses them.
 
 ## Confirmed pages and navigation
 
@@ -28,10 +28,11 @@ than directly observed in this capture.
 The identity-provider configuration owner reports that the current SMS body is
 **only a six-digit code**, with no guaranteed sender number. A code expires
 after **five minutes**, and resend has a **one-minute cooldown**. The reported
-resend procedure is to navigate back to the phone form and submit it again;
-neither previous-code invalidation nor attempt reuse was tested. The current
-message does not contain the app hash required for SMS Retriever; the plan's
-hands-free capture requires a sender change.
+resend procedure is to navigate back to the phone form and submit it again.
+The owner confirms that a new request **invalidates the previous code**. This
+invalidation was not independently exercised. The current message does not
+contain the app hash required for SMS Retriever; the plan's hands-free capture
+requires a sender change.
 
 ## Required observations before step 2 or DOM automation
 
@@ -40,16 +41,17 @@ hands-free capture requires a sender change.
 | Selector support | The staging contact believes the observed selectors are stable, but did not confirm an owner-supported contract. Ask the CHT and identity-provider owners to guarantee `#login-sso`, `button[name="Login: FairVoice SMS"]`, `input[name="identity"]`, `input[name="otp"]`, `p.error`, and a logged-in marker, or add `data-*` hooks. |
 | SMS phone form | Full accepted-number format, delivery handling for malformed identities, and server-side validation. Both the supplied `+44` test number and literal `invalid` advanced to the code form; this does not prove that arbitrary values can receive an SMS. |
 | SMS code form | Expired-code error and any further dynamic rendering. The HTML `pattern` allows other numeric lengths, although the label and current SMS body specify six digits. |
-| Resend | No resend control was visible on the initial or wrong-code page. The identity-provider owner says users currently navigate back to the phone form and wait one minute before another request. Confirm whether the earlier code is invalidated and whether the URL or attempt changes. |
+| Resend | No resend control was visible on the initial or wrong-code page. The identity-provider owner says users currently navigate back to the phone form and wait one minute before another request; the new request invalidates the old code. The URL or attempt change was not exercised. |
 | SMS delivery | Sender identity, whether delivery failures are reported, and when an app hash can be appended for SMS Retriever. The current body contains only the six-digit code; the owner reports a five-minute code lifetime. |
 | Successful return | Intermediate redirect chain **without recording tokens or full OIDC URLs**, owner-supported stable logged-in UI marker, and how a pre-existing session appears. Final CHT origin/path and a rendered logged-in view were observed. |
 
-Ask the CHT/web and identity-provider owners to provide stable `data-*` hooks for
-the provider, phone, code, resend, error, and logged-in states where the current
-markup lacks them. If the phone or code form is in a cross-origin iframe, request
-a supported top-level flow or provider integration before attempting DOM access.
-An end-to-end check on a test device is needed to confirm the SMS sender and
-message format. No SMS request was submitted during this capture.
+Ask the CHT/web and identity-provider owners to guarantee the observed
+selectors or provide stable `data-*` hooks for the provider, phone, code,
+error, and logged-in states. The SMS identity-provider owner can change its
+HTML to add hooks if needed. All observed forms were top-level; a future move
+into a cross-origin iframe would need a supported top-level flow or provider
+integration. A device check is still needed to confirm the SMS sender, which
+is not guaranteed by the current configuration.
 
 ## Capture method and limits
 
