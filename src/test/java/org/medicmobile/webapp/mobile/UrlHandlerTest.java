@@ -101,8 +101,8 @@ public class UrlHandlerTest {
 	@Test
 	public void shouldKeepFairvoiceOidcInWebViewWithoutExposingNativeBridge() {
 		handler = new UrlHandler(parentActivity, settingsStore, true);
-		Uri rauthy = Uri.parse("https://auth.fairvoice.net/auth/v1/oidc/authorize?redirect_uri="
-			+ Uri.encode(APP_URL + "/medic/login/oidc"));
+		Uri rauthy = Uri.parse("https://auth.fairvoice.net/auth/v1/oidc/authorize?redirect_uri=" +
+			Uri.encode(APP_URL + "/medic/login/oidc"));
 		when(webResourceRequest.getUrl()).thenReturn(rauthy);
 
 		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
@@ -139,5 +139,17 @@ public class UrlHandlerTest {
 		verify(webResourceRequest).getUrl();
 		verify(webView).getContext();
 		verify(context).startActivity(any());
+	}
+
+	@Test
+	public void forwardsNavigationEventsToFairvoiceCoordinator() {
+		FairvoiceLoginCoordinator coordinator = mock(FairvoiceLoginCoordinator.class);
+		handler = new UrlHandler(parentActivity, settingsStore, coordinator);
+
+		handler.onPageStarted(webView, APP_URL + "/medic/login", null);
+		handler.onPageFinished(webView, APP_URL + "/medic/login");
+
+		verify(coordinator).onNavigationStarted(APP_URL + "/medic/login");
+		verify(coordinator).onPageReady(webView, APP_URL + "/medic/login");
 	}
 }

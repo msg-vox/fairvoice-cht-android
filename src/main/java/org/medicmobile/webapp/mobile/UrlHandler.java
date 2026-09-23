@@ -24,17 +24,29 @@ public class UrlHandler extends WebViewClient {
 	SettingsStore settings;
 	private final String oidcRedirectUriQueryParam;
 	private final boolean keepFairvoiceOidcInWebView;
+	private final FairvoiceLoginCoordinator fairvoiceLoginCoordinator;
 	private boolean fairvoiceOidcInProgress;
 
 	public UrlHandler(EmbeddedBrowserActivity parentActivity, SettingsStore settings) {
-		this(parentActivity, settings, "fairvoice".equals(BuildConfig.FLAVOR));
+		this(parentActivity, settings, "fairvoice".equals(BuildConfig.FLAVOR), null);
 	}
 
 	UrlHandler(EmbeddedBrowserActivity parentActivity, SettingsStore settings, boolean keepFairvoiceOidcInWebView) {
+		this(parentActivity, settings, keepFairvoiceOidcInWebView, null);
+	}
+
+	UrlHandler(EmbeddedBrowserActivity parentActivity, SettingsStore settings,
+		FairvoiceLoginCoordinator fairvoiceLoginCoordinator) {
+		this(parentActivity, settings, "fairvoice".equals(BuildConfig.FLAVOR), fairvoiceLoginCoordinator);
+	}
+
+	private UrlHandler(EmbeddedBrowserActivity parentActivity, SettingsStore settings,
+		boolean keepFairvoiceOidcInWebView, FairvoiceLoginCoordinator fairvoiceLoginCoordinator) {
 		this.parentActivity = parentActivity;
 		this.settings = settings;
 		this.oidcRedirectUriQueryParam = "redirect_uri=" + Uri.encode(this.settings.getAppUrl() + "/medic/login/oidc");
 		this.keepFairvoiceOidcInWebView = keepFairvoiceOidcInWebView;
+		this.fairvoiceLoginCoordinator = fairvoiceLoginCoordinator;
 	}
 
 	@Override
@@ -204,6 +216,9 @@ public class UrlHandler extends WebViewClient {
 	 * 	login again.
 	 */
 	@Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
+		if (fairvoiceLoginCoordinator != null) {
+			fairvoiceLoginCoordinator.onNavigationStarted(url);
+		}
 		boolean isMigrationRunning = this.parentActivity.isMigrationRunning();
 		trace(this, "onPageStarted() :: origin: %s, isMigrationRunning: %s",
 			originForLog(url), isMigrationRunning);
@@ -222,6 +237,9 @@ public class UrlHandler extends WebViewClient {
 	}
 
 	@Override public void onPageFinished(WebView view, String url) {
+		if (fairvoiceLoginCoordinator != null) {
+			fairvoiceLoginCoordinator.onPageReady(view, url);
+		}
 		trace(this, "onPageFinished() :: origin: %s", originForLog(url));
 		// Broadcast the event so if the connection error
 		// activity is listening it will close

@@ -52,6 +52,7 @@ public class EmbeddedBrowserActivity extends Activity {
 	private SmsSender smsSender;
 	private ChtExternalAppHandler chtExternalAppHandler;
 	private MedicAndroidJavascript javascriptInterface;
+	private FairvoiceLoginCoordinator fairvoiceLoginCoordinator;
 	private boolean javascriptInterfaceEnabled;
 	private boolean isMigrationRunning = false;
 
@@ -86,6 +87,9 @@ public class EmbeddedBrowserActivity extends Activity {
 
 		this.settings = SettingsStore.in(this);
 		this.appUrl = settings.getAppUrl();
+		if ("fairvoice".equals(BuildConfig.FLAVOR)) {
+			fairvoiceLoginCoordinator = new FairvoiceLoginCoordinator();
+		}
 
 		this.requestWindowFeature(Window.FEATURE_NO_TITLE);
 		setContentView(R.layout.main);
@@ -188,6 +192,14 @@ public class EmbeddedBrowserActivity extends Activity {
 			}
 		}
 		super.onStop();
+	}
+
+	@Override
+	protected void onDestroy() {
+		if (fairvoiceLoginCoordinator != null) {
+			fairvoiceLoginCoordinator.destroy();
+		}
+		super.onDestroy();
 	}
 
 	@Override public void onBackPressed() {
@@ -430,7 +442,7 @@ public class EmbeddedBrowserActivity extends Activity {
 	}
 
 	private void enableUrlHandlers(WebView container) {
-		container.setWebViewClient(new UrlHandler(this, settings));
+		container.setWebViewClient(new UrlHandler(this, settings, fairvoiceLoginCoordinator));
 	}
 
 	private void toast(String message) {
