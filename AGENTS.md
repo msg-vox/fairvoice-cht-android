@@ -161,3 +161,5 @@ External docs (don't duplicate these here — they evolve):
 - Forum: <https://forum.communityhealthtoolkit.org/>
 
 When something here conflicts with the docs site, the docs site wins for product/user-facing concerns; this file wins for repo conventions.
+
+This repository uses jujutsu as version control. Commit changes using 'jj commit -m "<description>"' at appropriate points in implementation.
