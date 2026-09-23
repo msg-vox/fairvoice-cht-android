@@ -1,8 +1,9 @@
 # Fairvoice staging login page contract
 
 Captured from staging HTTP responses and live browser sessions on 2026-09-23.
-**This is still a partial contract.** Expiration, resend policy, and owner support
-for selectors remain to be confirmed before login automation uses them.
+**This is still a partial contract.** Selector guarantees, previous-code
+invalidation after resend, and the intermediate redirect chain remain to be
+confirmed before login automation uses them.
 
 ## Confirmed pages and navigation
 
@@ -24,12 +25,13 @@ the CHT origin at `/` and rendered the logged-in view above. The intermediate
 redirect chain was not recorded, so the callback path is code-derived rather
 than directly observed in this capture.
 
-The test phone owner reports that the current SMS body is **only a six-digit
-code**, with no guaranteed sender number. Code expiration and cooldown are
-unknown. The reported resend procedure is to navigate back to the phone form
-and submit it again; neither code invalidation nor attempt reuse was tested.
-This current message does not contain the app hash required for SMS Retriever;
-the plan's hands-free capture requires a sender change.
+The identity-provider configuration owner reports that the current SMS body is
+**only a six-digit code**, with no guaranteed sender number. A code expires
+after **five minutes**, and resend has a **one-minute cooldown**. The reported
+resend procedure is to navigate back to the phone form and submit it again;
+neither previous-code invalidation nor attempt reuse was tested. The current
+message does not contain the app hash required for SMS Retriever; the plan's
+hands-free capture requires a sender change.
 
 ## Required observations before step 2 or DOM automation
 
@@ -38,8 +40,8 @@ the plan's hands-free capture requires a sender change.
 | Selector support | The staging contact believes the observed selectors are stable, but did not confirm an owner-supported contract. Ask the CHT and identity-provider owners to guarantee `#login-sso`, `button[name="Login: FairVoice SMS"]`, `input[name="identity"]`, `input[name="otp"]`, `p.error`, and a logged-in marker, or add `data-*` hooks. |
 | SMS phone form | Full accepted-number format, delivery handling for malformed identities, and server-side validation. Both the supplied `+44` test number and literal `invalid` advanced to the code form; this does not prove that arbitrary values can receive an SMS. |
 | SMS code form | Expired-code error and any further dynamic rendering. The HTML `pattern` allows other numeric lengths, although the label and current SMS body specify six digits. |
-| Resend | No resend control was visible on the initial or wrong-code page. The staging contact says users currently navigate back to the phone form. Confirm wait/cooldown, whether the earlier code is invalidated, and whether the URL or attempt changes. |
-| SMS delivery | Sender identity, code expiration, resend behavior, and when an app hash can be appended for SMS Retriever. The current body contains only the six-digit code. |
+| Resend | No resend control was visible on the initial or wrong-code page. The identity-provider owner says users currently navigate back to the phone form and wait one minute before another request. Confirm whether the earlier code is invalidated and whether the URL or attempt changes. |
+| SMS delivery | Sender identity, whether delivery failures are reported, and when an app hash can be appended for SMS Retriever. The current body contains only the six-digit code; the owner reports a five-minute code lifetime. |
 | Successful return | Intermediate redirect chain **without recording tokens or full OIDC URLs**, owner-supported stable logged-in UI marker, and how a pre-existing session appears. Final CHT origin/path and a rendered logged-in view were observed. |
 
 Ask the CHT/web and identity-provider owners to provide stable `data-*` hooks for
