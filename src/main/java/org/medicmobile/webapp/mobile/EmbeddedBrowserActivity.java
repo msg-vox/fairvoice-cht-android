@@ -51,6 +51,8 @@ public class EmbeddedBrowserActivity extends Activity {
 	private FilePickerHandler filePickerHandler;
 	private SmsSender smsSender;
 	private ChtExternalAppHandler chtExternalAppHandler;
+	private MedicAndroidJavascript javascriptInterface;
+	private boolean javascriptInterfaceEnabled;
 	private boolean isMigrationRunning = false;
 
 	private static final ValueCallback<String> IGNORE_RESULT = new ValueCallback<String>() {
@@ -371,7 +373,7 @@ public class EmbeddedBrowserActivity extends Activity {
 	}
 
 	private void enableRemoteChromeDebugging() {
-		WebView.setWebContentsDebuggingEnabled(true);
+		WebView.setWebContentsDebuggingEnabled(DEBUG);
 	}
 
 	private void setUpUiClient(WebView container) {
@@ -399,14 +401,26 @@ public class EmbeddedBrowserActivity extends Activity {
 	private void enableJavascript(WebView container) {
 		container.getSettings().setJavaScriptEnabled(true);
 
-		MedicAndroidJavascript maj = new MedicAndroidJavascript(this);
-		maj.setAlert(new Alert(this));
+		javascriptInterface = new MedicAndroidJavascript(this);
+		javascriptInterface.setAlert(new Alert(this));
 
-		maj.setActivityManager((ActivityManager) this.getSystemService(Context.ACTIVITY_SERVICE));
+		javascriptInterface.setActivityManager((ActivityManager) this.getSystemService(Context.ACTIVITY_SERVICE));
 
-		maj.setConnectivityManager((ConnectivityManager) this.getSystemService(Context.CONNECTIVITY_SERVICE));
+		javascriptInterface.setConnectivityManager((ConnectivityManager) this.getSystemService(Context.CONNECTIVITY_SERVICE));
 
-		container.addJavascriptInterface(maj, "medicmobile_android");
+		setNativeBridgeEnabled(true);
+	}
+
+	void setNativeBridgeEnabled(boolean enabled) {
+		if (javascriptInterfaceEnabled == enabled) {
+			return;
+		}
+		if (enabled) {
+			container.addJavascriptInterface(javascriptInterface, "medicmobile_android");
+		} else {
+			container.removeJavascriptInterface("medicmobile_android");
+		}
+		javascriptInterfaceEnabled = enabled;
 	}
 
 	private void enableStorage(WebView container) {

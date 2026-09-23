@@ -23,18 +23,37 @@ public class UrlHandler extends WebViewClient {
 	EmbeddedBrowserActivity parentActivity;
 	SettingsStore settings;
 	private final String oidcRedirectUriQueryParam;
+	private final boolean keepFairvoiceOidcInWebView;
+	private boolean fairvoiceOidcInProgress;
 
 	public UrlHandler(EmbeddedBrowserActivity parentActivity, SettingsStore settings) {
+		this(parentActivity, settings, "fairvoice".equals(BuildConfig.FLAVOR));
+	}
+
+	UrlHandler(EmbeddedBrowserActivity parentActivity, SettingsStore settings, boolean keepFairvoiceOidcInWebView) {
 		this.parentActivity = parentActivity;
 		this.settings = settings;
 		this.oidcRedirectUriQueryParam = "redirect_uri=" + Uri.encode(this.settings.getAppUrl() + "/medic/login/oidc");
+		this.keepFairvoiceOidcInWebView = keepFairvoiceOidcInWebView;
 	}
 
 	@Override
 	public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
 		Uri uri = request.getUrl();
+		if (keepFairvoiceOidcInWebView && fairvoiceOidcInProgress && isAppOrigin(uri)) {
+			fairvoiceOidcInProgress = false;
+			parentActivity.setNativeBridgeEnabled(true);
+			return false;
+		}
 		if (isUrlRelated(this.settings.getAppUrl(), uri)) {
 			// Load all related URLs in the WebView
+			return false;
+		}
+		if (keepFairvoiceOidcInWebView && isFairvoiceOidcUrl(uri)) {
+			// Keep the OIDC redirects in this WebView and remove the native bridge
+			// before loading identity-provider content.
+			parentActivity.setNativeBridgeEnabled(false);
+			fairvoiceOidcInProgress = true;
 			return false;
 		}
 		if (isOidcProviderUrl(uri)) {
@@ -47,6 +66,33 @@ public class UrlHandler extends WebViewClient {
 		Intent i = new Intent(Intent.ACTION_VIEW, uri);
 		view.getContext().startActivity(i);
 		return true;
+	}
+
+	private boolean isAppOrigin(Uri uri) {
+		if (uri == null) {
+			return false;
+		}
+		Uri appUri = Uri.parse(settings.getAppUrl());
+		return appUri.getScheme().equals(uri.getScheme())
+			&& appUri.getHost().equals(uri.getHost())
+			&& appUri.getPort() == uri.getPort();
+	}
+
+	private boolean isFairvoiceOidcUrl(Uri uri) {
+		if (uri == null || !"https".equals(uri.getScheme()) || uri.getPort() != -1) {
+			return false;
+		}
+		boolean isRauthy = "auth.fairvoice.net".equals(uri.getHost());
+		boolean isSmsIdp = "sms-idp.fairvoice.net".equals(uri.getHost());
+		if (!isRauthy && !isSmsIdp) {
+			return false;
+		}
+		if (fairvoiceOidcInProgress) {
+			return true;
+		}
+		return isRauthy
+			&& "/auth/v1/oidc/authorize".equals(uri.getPath())
+			&& (settings.getAppUrl() + "/medic/login/oidc").equals(uri.getQueryParameter("redirect_uri"));
 	}
 
 	private void launchCustomTab(Uri uri) {
@@ -100,7 +146,18 @@ public class UrlHandler extends WebViewClient {
 
 	private void logError(int errorCode, String errorDescription, String failingUrl) {
 		log(this, "onReceivedLoadError() :: url: %s, error code: %s, description: %s",
-			failingUrl, errorCode, errorDescription);
+			originForLog(failingUrl), errorCode, errorDescription);
+	}
+
+	private String originForLog(String url) {
+		if (url == null) {
+			return "[no-url]";
+		}
+		Uri uri = Uri.parse(url);
+		if (uri.getScheme() == null || uri.getHost() == null) {
+			return "[non-http-url]";
+		}
+		return uri.getScheme() + "://" + uri.getHost();
 	}
 
 	private void processError(WebView view, int errorCode, String errorDescription) {
@@ -148,7 +205,8 @@ public class UrlHandler extends WebViewClient {
 	 */
 	@Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
 		boolean isMigrationRunning = this.parentActivity.isMigrationRunning();
-		trace(this, "onPageStarted() :: url: %s, isMigrationRunning: %s", url, isMigrationRunning);
+		trace(this, "onPageStarted() :: origin: %s, isMigrationRunning: %s",
+			originForLog(url), isMigrationRunning);
 
 		if (isMigrationRunning && url.contains("/login")) {
 			this.parentActivity.setMigrationRunning(false);
@@ -164,7 +222,7 @@ public class UrlHandler extends WebViewClient {
 	}
 
 	@Override public void onPageFinished(WebView view, String url) {
-		trace(this, "onPageFinished() :: url: %s", url);
+		trace(this, "onPageFinished() :: origin: %s", originForLog(url));
 		// Broadcast the event so if the connection error
 		// activity is listening it will close
 		Intent intent = new Intent("onPageFinished");

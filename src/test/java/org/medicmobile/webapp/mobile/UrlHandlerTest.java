@@ -45,7 +45,7 @@ public class UrlHandlerTest {
 		doNothing().when(context).startActivity(any());
 		webResourceRequest = mock(WebResourceRequest.class);
 
-		handler = new UrlHandler(parentActivity, settingsStore);
+		handler = new UrlHandler(parentActivity, settingsStore, false);
 	}
 
 	@Test
@@ -96,6 +96,36 @@ public class UrlHandlerTest {
 			verify(mocked.constructed().get(0), times(1)).build();
 			verify(intent, times(1)).launchUrl(parentActivity, expectedUri);
 		}
+	}
+
+	@Test
+	public void shouldKeepFairvoiceOidcInWebViewWithoutExposingNativeBridge() {
+		handler = new UrlHandler(parentActivity, settingsStore, true);
+		Uri rauthy = Uri.parse("https://auth.fairvoice.net/auth/v1/oidc/authorize?redirect_uri="
+			+ Uri.encode(APP_URL + "/medic/login/oidc"));
+		when(webResourceRequest.getUrl()).thenReturn(rauthy);
+
+		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
+		verify(parentActivity).setNativeBridgeEnabled(false);
+
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse("https://sms-idp.fairvoice.net/login"));
+		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
+		verify(parentActivity, times(2)).setNativeBridgeEnabled(false);
+
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse(APP_URL + "/medic/login/oidc?code=dummy"));
+		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
+		verify(parentActivity).setNativeBridgeEnabled(true);
+		verify(context, times(0)).startActivity(any());
+	}
+
+	@Test
+	public void shouldNotStartFairvoiceOidcFromSmsIdpAlone() {
+		handler = new UrlHandler(parentActivity, settingsStore, true);
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse("https://sms-idp.fairvoice.net/login"));
+
+		assertTrue(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
+		verify(parentActivity, times(0)).setNativeBridgeEnabled(false);
+		verify(context).startActivity(any());
 	}
 
 	@Test
