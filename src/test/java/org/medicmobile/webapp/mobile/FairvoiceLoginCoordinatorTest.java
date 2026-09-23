@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import android.webkit.ValueCallback;
 import android.webkit.WebView;
 
+import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -32,12 +33,14 @@ public class FairvoiceLoginCoordinatorTest {
 	private FairvoiceLoginCoordinator coordinator;
 	private WebView view;
 	private final List<ValueCallback<String>> callbacks = new ArrayList<>();
+	private final List<String> scripts = new ArrayList<>();
 
 	@Before
 	public void setUp() {
 		coordinator = new FairvoiceLoginCoordinator();
 		view = mock(WebView.class);
 		doAnswer(invocation -> {
+			scripts.add(invocation.getArgument(0));
 			callbacks.add(invocation.getArgument(1));
 			return null;
 		}).when(view).evaluateJavascript(anyString(), any());
@@ -134,5 +137,73 @@ public class FairvoiceLoginCoordinatorTest {
 		coordinator.cancel();
 		coordinator.onCodeAvailable(navigation, attempt);
 		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+	}
+
+	@Test
+	public void clicksConfirmedLoginAndProviderOnlyOncePerPage() {
+		navigate(LOGIN, "login");
+		assertEquals(2, scripts.size());
+		assertTrue(scripts.get(1).contains("button.click()"));
+		coordinator.onPageReady(view, LOGIN);
+		callbacks.get(2).onReceiveValue("\"login\"");
+		assertEquals(3, scripts.size());
+		navigate(RAUTHY, "rauthy");
+		assertEquals(5, scripts.size());
+		assertTrue(scripts.get(4).contains("Login: FairVoice SMS"));
+	}
+
+	@Test
+	public void missingActionElementFallsBackWithoutSubmittingAgain() {
+		navigate(LOGIN, "login");
+		callbacks.get(1).onReceiveValue("\"missing\"");
+		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+		coordinator.onPageReady(view, LOGIN);
+		callbacks.get(2).onReceiveValue("\"login\"");
+		assertEquals(3, scripts.size());
+	}
+
+	@Test
+	public void phoneAndCodeSubmissionAreScopedAndQuoted() {
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		String number = "+44'\\\";alert(1)//";
+		assertTrue(coordinator.submitPhoneNumber(view, number));
+		String phoneScript = scripts.get(scripts.size() - 1);
+		assertTrue(phoneScript.contains("input.value=" + JSONObject.quote(number)));
+		assertTrue(phoneScript.contains("dispatchEvent(new Event('input'"));
+		assertTrue(phoneScript.contains("dispatchEvent(new Event('change'"));
+		assertFalse(coordinator.submitPhoneNumber(view, number));
+		navigate(CODE, "code");
+		long navigation = coordinator.getNavigationId();
+		long attempt = coordinator.getAttemptId();
+		assertFalse(coordinator.submitCode(view, "123456"));
+		coordinator.onCodeAvailable(navigation, attempt);
+		assertTrue(coordinator.submitCode(view, "123456"));
+		assertTrue(scripts.get(scripts.size() - 1).contains("input.value=\"123456\""));
+		assertFalse(coordinator.submitCode(view, "123456"));
+	}
+
+	@Test
+	public void staleActionResultCannotChangeNextPage() {
+		navigate(LOGIN, "login");
+		ValueCallback<String> loginAction = callbacks.get(1);
+		navigate(RAUTHY, "rauthy");
+		loginAction.onReceiveValue("\"missing\"");
+		assertEquals(FairvoiceLoginCoordinator.State.RAUTHY_SELECTION, coordinator.getState());
+	}
+
+	@Test
+	public void repeatedPhoneAndCodePageReadyEventsKeepFormsAvailable() {
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		coordinator.onPageReady(view, PHONE);
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"phone\"");
+		assertEquals(FairvoiceLoginCoordinator.State.PHONE_ENTRY, coordinator.getState());
+		navigate(CODE, "code");
+		coordinator.onPageReady(view, CODE);
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"code\"");
+		assertEquals(FairvoiceLoginCoordinator.State.AWAITING_SMS, coordinator.getState());
 	}
 }
