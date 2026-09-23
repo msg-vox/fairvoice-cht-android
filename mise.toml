@@ -1,2 +1,7 @@
 [tools]
 java = "21"
+python = "3.13.15"
+node = "latest"
+ripgrep = "latest"
+android-sdk = "23.0"
+yq = "4.53.6"
