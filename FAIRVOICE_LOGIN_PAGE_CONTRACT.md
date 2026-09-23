@@ -64,6 +64,6 @@ is not guaranteed by the current configuration.
   error page. A valid test OTP in the same attempt reached the CHT origin at
   `/` and rendered the populated app view. A separate test submitted the literal
   `invalid` in the phone field and observed that it advanced to the code form.
-- Only origins, paths, and non-secret DOM attributes are recorded here. OIDC
+- Only non-secret page details are recorded here. OIDC
   state, nonce, code challenge, CSRF values, cookies, phone numbers, and codes
   are intentionally omitted.
