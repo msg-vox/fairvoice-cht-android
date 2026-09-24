@@ -6,11 +6,15 @@
 	<string name="fairvoice_phone_confirm">Is this the mobile number that should receive your login code? You can edit it before continuing.</string>
 	<string name="fairvoice_phone_no_result">No phone number was selected. Enter your mobile number to continue.</string>
 	<string name="fairvoice_phone_unavailable">A phone number could not be found on this device. Enter your mobile number to continue.</string>
-	<string name="fairvoice_phone_invalid_hint">This phone number needs an international country code. Check and edit it before continuing.</string>
+	<string name="fairvoice_phone_invalid_hint">Check this number and its country before continuing.</string>
 	<string name="fairvoice_phone_label">Mobile number</string>
-	<string name="fairvoice_phone_hint">+44 7700 900000</string>
-	<string name="fairvoice_phone_help">Include the country code. You will enter the SMS code on the next page.</string>
-	<string name="fairvoice_phone_error">Enter a valid mobile number with a country code, such as +44 7700 900000.</string>
+	<string name="fairvoice_phone_hint">National number or + international number</string>
+	<string name="fairvoice_phone_help">Check the country for a national number. You will enter the SMS code on the next page.</string>
+	<string name="fairvoice_phone_error">Check the mobile number and country, or enter the number with a + country code.</string>
+	<string name="fairvoice_country_label">Country or region</string>
+	<string name="fairvoice_country_choose">Choose country or region</string>
+	<string name="fairvoice_country_title">Choose country or region</string>
+	<string name="fairvoice_country_search">Search country or calling code</string>
 	<string name="fairvoice_phone_send">Send login code</string>
 	<string name="fairvoice_phone_web_form">Use web form</string>
 

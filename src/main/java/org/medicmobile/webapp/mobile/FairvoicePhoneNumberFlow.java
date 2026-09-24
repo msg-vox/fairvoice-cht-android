@@ -8,6 +8,7 @@ import android.os.Build;
 import android.text.InputType;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.webkit.WebView;
@@ -17,12 +18,15 @@ import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.auth.api.identity.SignInClient;
 import com.google.android.gms.common.api.ApiException;
 
+import java.util.Locale;
+
 /** Phone Number Hint and an editable confirmation for the active Fairvoice phone form. */
 final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneFormListener {
 	static final int REQUEST_CODE = 106;
 	private final Activity activity;
 	private final FairvoiceLoginCoordinator coordinator;
 	private final SignInClient signInClient;
+	private final FairvoiceCountryPicker countryPicker;
 	private WebView view;
 	private long navigation;
 	private long attempt;
@@ -34,6 +38,7 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 		this.activity = activity;
 		this.coordinator = coordinator;
 		this.signInClient = Identity.getSignInClient(activity);
+		this.countryPicker = new FairvoiceCountryPicker(activity);
 	}
 
 	@Override public void onPhoneFormReady(WebView webView, long navigationId, long attemptId) {
@@ -76,7 +81,9 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 		}
 		try {
 			String number = signInClient.getPhoneNumberFromIntent(data);
-			if (normalize(number) == null) {
+			String region = FairvoicePhoneNumbers.regionOfInternationalNumber(number);
+			if (FairvoicePhoneNumbers.normalize(number,
+				region == null ? FairvoicePhoneNumbers.suggestedRegion(activity) : region) == null) {
 				showEntry(number, R.string.fairvoice_phone_invalid_hint);
 			} else {
 				showEntry(number, R.string.fairvoice_phone_confirm);
@@ -104,6 +111,24 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 		TextView explanation = new TextView(activity);
 		explanation.setText(message);
 		content.addView(explanation);
+		String inferredRegion = FairvoicePhoneNumbers.regionOfInternationalNumber(proposed);
+		String[] selectedRegion = { inferredRegion == null
+			? FairvoicePhoneNumbers.suggestedRegion(activity) : inferredRegion };
+		TextView countryLabel = new TextView(activity);
+		countryLabel.setText(R.string.fairvoice_country_label);
+		LinearLayout.LayoutParams countryLabelLayout = new LinearLayout.LayoutParams(
+			LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+		countryLabelLayout.topMargin = padding / 2;
+		content.addView(countryLabel, countryLabelLayout);
+		Button countryButton = new Button(activity);
+		countryButton.setAllCaps(false);
+		countryButton.setText(countryLabel(selectedRegion[0]));
+		countryButton.setOnClickListener(ignored -> countryPicker.show(region -> {
+			if (!current()) { return; }
+			selectedRegion[0] = region;
+			countryButton.setText(countryLabel(region));
+		}));
+		content.addView(countryButton);
 		TextView label = new TextView(activity);
 		label.setText(R.string.fairvoice_phone_label);
 		LinearLayout.LayoutParams labelLayout = new LinearLayout.LayoutParams(
@@ -131,7 +156,7 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 			.create();
 		dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
 			if (!current()) { dismiss(); return; }
-			String number = normalize(input.getText().toString());
+			String number = FairvoicePhoneNumbers.normalize(input.getText().toString(), selectedRegion[0]);
 			if (number == null) {
 				input.setError(activity.getString(R.string.fairvoice_phone_error));
 				input.requestFocus();
@@ -147,19 +172,15 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 		dialog.show();
 	}
 
-	/** Require an international, SMS-capable shape until the provider defines stricter rules. */
-	static String normalize(String raw) {
-		if (raw == null) { return null; }
-		String value = raw.trim();
-		if (value.startsWith("00")) { value = "+" + value.substring(2); }
-		if (!value.startsWith("+") || !value.matches("\\+[0-9 ()-]+")) { return null; }
-		String digits = value.substring(1).replaceAll("[ ()-]", "");
-		return digits.matches("[1-9][0-9]{7,14}") ? "+" + digits : null;
+	private String countryLabel(String region) {
+		return region == null ? activity.getString(R.string.fairvoice_country_choose)
+			: FairvoiceCountryPicker.label(region, Locale.getDefault());
 	}
 
 	@Override public void onPhoneFormLeft() {
 		view = null;
 		hintPending = false;
+		countryPicker.dismiss();
 		dismiss();
 	}
 
