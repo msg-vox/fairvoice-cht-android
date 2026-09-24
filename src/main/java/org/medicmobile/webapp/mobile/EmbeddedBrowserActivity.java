@@ -53,6 +53,7 @@ public class EmbeddedBrowserActivity extends Activity {
 	private ChtExternalAppHandler chtExternalAppHandler;
 	private MedicAndroidJavascript javascriptInterface;
 	private FairvoiceLoginCoordinator fairvoiceLoginCoordinator;
+	private FairvoicePhoneNumberFlow fairvoicePhoneNumberFlow;
 	private boolean javascriptInterfaceEnabled;
 	private boolean isMigrationRunning = false;
 
@@ -89,6 +90,8 @@ public class EmbeddedBrowserActivity extends Activity {
 		this.appUrl = settings.getAppUrl();
 		if ("fairvoice".equals(BuildConfig.FLAVOR)) {
 			fairvoiceLoginCoordinator = new FairvoiceLoginCoordinator();
+			fairvoicePhoneNumberFlow = new FairvoicePhoneNumberFlow(this, fairvoiceLoginCoordinator);
+			fairvoiceLoginCoordinator.setPhoneFormListener(fairvoicePhoneNumberFlow);
 		}
 
 		this.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -211,6 +214,10 @@ public class EmbeddedBrowserActivity extends Activity {
 
 	@Override
 	protected void onActivityResult(int requestCd, int resultCode, Intent intent) {
+		if (requestCd == FairvoicePhoneNumberFlow.REQUEST_CODE && fairvoicePhoneNumberFlow != null) {
+			fairvoicePhoneNumberFlow.onHintResult(resultCode, intent);
+			return;
+		}
 		Optional<RequestCode> requestCodeOpt = RequestCode.valueOf(requestCd);
 
 		if (!requestCodeOpt.isPresent()) {

@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.webkit.ValueCallback;
@@ -53,6 +55,27 @@ public class FairvoiceLoginCoordinatorTest {
 		if (result != null) {
 			callbacks.get(callbacks.size() - 1).onReceiveValue('"' + result + '"');
 		}
+	}
+
+	@Test
+	public void phoneHintStartsOnceAndCannotSubmitAfterLeavingForm() {
+		FairvoiceLoginCoordinator.PhoneFormListener listener =
+			mock(FairvoiceLoginCoordinator.PhoneFormListener.class);
+		coordinator.setPhoneFormListener(listener);
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		long navigation = coordinator.getNavigationId();
+		long attempt = coordinator.getAttemptId();
+		verify(listener).onPhoneFormReady(view, navigation, attempt);
+		coordinator.onPageReady(view, PHONE);
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"phone\"");
+		verify(listener, times(1)).onPhoneFormReady(view, navigation, attempt);
+		assertTrue(coordinator.isPhoneFormCurrent(view, navigation, attempt));
+		navigate(CODE, "code");
+		assertFalse(coordinator.isPhoneFormCurrent(view, navigation, attempt));
+		assertFalse(coordinator.submitPhoneNumber(view, "+447700900000"));
+		verify(listener, times(4)).onPhoneFormLeft();
 	}
 
 	@Test
@@ -103,9 +126,9 @@ public class FairvoiceLoginCoordinatorTest {
 		assertEquals(attempt, coordinator.getAttemptId());
 		AtomicInteger count = new AtomicInteger();
 		assertTrue(coordinator.runOnce(FairvoiceLoginCoordinator.State.CHT_LOGIN,
-			navigation, attempt, "sso", count::incrementAndGet));
+			navigation, attempt, "test-action", count::incrementAndGet));
 		assertFalse(coordinator.runOnce(FairvoiceLoginCoordinator.State.CHT_LOGIN,
-			navigation, attempt, "sso", count::incrementAndGet));
+			navigation, attempt, "test-action", count::incrementAndGet));
 		assertEquals(1, count.get());
 		navigate(RAUTHY, "rauthy");
 		assertFalse(coordinator.runOnce(FairvoiceLoginCoordinator.State.CHT_LOGIN,

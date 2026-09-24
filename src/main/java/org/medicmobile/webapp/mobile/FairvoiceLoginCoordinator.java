@@ -14,6 +14,10 @@ import java.util.Set;
 
 /** Tracks and drives the visible Fairvoice login flow. */
 final class FairvoiceLoginCoordinator {
+	interface PhoneFormListener {
+		void onPhoneFormReady(WebView view, long navigation, long attempt);
+		void onPhoneFormLeft();
+	}
 	enum State { IDLE, CHT_LOGIN, RAUTHY_SELECTION, PHONE_ENTRY, AWAITING_SMS,
 		CODE_ENTRY, COMPLETE, MANUAL_FALLBACK }
 
@@ -52,6 +56,9 @@ final class FairvoiceLoginCoordinator {
 	private String currentUrl;
 	private boolean destroyed;
 	private final Set<String> actions = new HashSet<>();
+	private PhoneFormListener phoneFormListener;
+
+	void setPhoneFormListener(PhoneFormListener listener) { phoneFormListener = listener; }
 
 	State getState() { return state; }
 	long getNavigationId() { return navigationId; }
@@ -59,6 +66,7 @@ final class FairvoiceLoginCoordinator {
 
 	void onNavigationStarted(String url) {
 		if (destroyed) { return; }
+		if (phoneFormListener != null) { phoneFormListener.onPhoneFormLeft(); }
 		navigationId++;
 		currentUrl = url;
 		actions.clear();
@@ -115,28 +123,35 @@ final class FairvoiceLoginCoordinator {
 	private void actOnReadyPage(WebView view, String url, Page page, String match,
 		long navigation, long attempt) {
 		if (page == Page.CHT_LOGIN && "login".equals(match)) {
-			runScriptOnce(view, url, page, State.CHT_LOGIN, navigation, attempt,
+			runScriptOnce(view, url, page, State.CHT_LOGIN,
 				"sso", CLICK_SSO, "clicked");
 		} else if (page == Page.RAUTHY && "rauthy".equals(match)) {
-			runScriptOnce(view, url, page, State.RAUTHY_SELECTION, navigation, attempt,
+			runScriptOnce(view, url, page, State.RAUTHY_SELECTION,
 				"provider", CLICK_PROVIDER, "clicked");
 		} else if (page == Page.SMS && "phone".equals(match) && state == State.PHONE_ENTRY) {
 			phoneFormNavigationId = navigation;
+			if (phoneFormListener != null) {
+				runOnce(State.PHONE_ENTRY, navigation, attempt, "phone-hint",
+					() -> phoneFormListener.onPhoneFormReady(view, navigation, attempt));
+			}
 		} else if (page == Page.SMS && "code".equals(match) && state == State.AWAITING_SMS) {
 			codeFormNavigationId = navigation;
 		}
 	}
 
-	/** Called after the user has confirmed a number and SMS listening has started. */
+	/** Submit only after the user has reviewed the number for this phone form. */
 	boolean submitPhoneNumber(WebView view, String number) {
 		if (Looper.myLooper() != Looper.getMainLooper() || number == null
-			|| phoneFormNavigationId != navigationId
-			|| !isCurrent(view, currentUrl, navigationId, attemptId)
-			|| !isSmsPath(currentUrl, "/sms-idp/authorize", "/sms-idp/login/start")
-			|| state != State.PHONE_ENTRY) { return false; }
+			|| !isPhoneFormCurrent(view, navigationId, attemptId)) { return false; }
 		String script = fillAndSubmit("/sms-idp/login/start", "identity", number);
 		return runScriptOnce(view, currentUrl, Page.SMS, State.PHONE_ENTRY,
-			navigationId, attemptId, "phone", script, "submitted");
+			"phone", script, "submitted");
+	}
+
+	boolean isPhoneFormCurrent(WebView view, long navigation, long attempt) {
+		return phoneFormNavigationId == navigationId && state == State.PHONE_ENTRY
+			&& isCurrent(view, currentUrl, navigation, attempt)
+			&& isSmsPath(currentUrl, "/sms-idp/authorize", "/sms-idp/login/start");
 	}
 
 	/** Called only after a code has been received for this attempt. */
@@ -148,7 +163,7 @@ final class FairvoiceLoginCoordinator {
 			|| state != State.CODE_ENTRY) { return false; }
 		String script = fillAndSubmit("/sms-idp/login/verify", "otp", code);
 		return runScriptOnce(view, currentUrl, Page.SMS, State.CODE_ENTRY,
-			navigationId, attemptId, "code", script, "submitted");
+			"code", script, "submitted");
 	}
 
 	private static String fillAndSubmit(String action, String name, String value) {
@@ -164,7 +179,9 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	private boolean runScriptOnce(WebView view, String url, Page page, State expected,
-		long navigation, long attempt, String action, String script, String success) {
+		String action, String script, String success) {
+		long navigation = navigationId;
+		long attempt = attemptId;
 		if (!isCurrent(view, url, navigation, attempt) || pageFor(url) != page) { return false; }
 		return runOnce(expected, navigation, attempt, action, () -> view.evaluateJavascript(script, result -> {
 			if (!isCurrent(view, url, navigation, attempt) || state != expected) { return; }
@@ -257,6 +274,7 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	void cancel() {
+		if (phoneFormListener != null) { phoneFormListener.onPhoneFormLeft(); }
 		navigationId++;
 		currentUrl = null;
 		actions.clear();
