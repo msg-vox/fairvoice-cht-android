@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
@@ -46,6 +48,15 @@ public class UrlHandlerTest {
 		webResourceRequest = mock(WebResourceRequest.class);
 
 		handler = new UrlHandler(parentActivity, settingsStore, false);
+	}
+
+	@Test
+	public void onPageFinished_addsSurveyScrollSpaceOnlyForAppPages() {
+		handler.onPageFinished(webView, APP_URL + "/reports/add");
+		verify(webView).evaluateJavascript(contains(".enketo { padding-bottom: 96px"), isNull());
+
+		handler.onPageFinished(webView, "https://example.org/login");
+		verify(webView, times(1)).evaluateJavascript(any(), isNull());
 	}
 
 	@Test

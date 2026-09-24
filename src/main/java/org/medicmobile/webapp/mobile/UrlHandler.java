@@ -20,6 +20,15 @@ import androidx.annotation.RequiresApi;
 import androidx.browser.customtabs.CustomTabsIntent;
 
 public class UrlHandler extends WebViewClient {
+	private static final String SURVEY_BOTTOM_SPACING_SCRIPT =
+		"(function() {" +
+		"  if (document.getElementById('android-survey-bottom-spacing')) return;" +
+		"  var style = document.createElement('style');" +
+		"  style.id = 'android-survey-bottom-spacing';" +
+		"  style.textContent = '.enketo { padding-bottom: 96px !important; }';" +
+		"  document.head.appendChild(style);" +
+		"})();";
+
 	EmbeddedBrowserActivity parentActivity;
 	SettingsStore settings;
 	private final String oidcRedirectUriQueryParam;
@@ -237,6 +246,11 @@ public class UrlHandler extends WebViewClient {
 	}
 
 	@Override public void onPageFinished(WebView view, String url) {
+		if (url != null && isAppOrigin(Uri.parse(url))) {
+			// The web app keeps the bottom navigation visible while Enketo forms scroll.
+			// Leave room after each form so its last question and buttons can clear it.
+			view.evaluateJavascript(SURVEY_BOTTOM_SPACING_SCRIPT, null);
+		}
 		if (fairvoiceLoginCoordinator != null) {
 			fairvoiceLoginCoordinator.onPageReady(view, url);
 		}
