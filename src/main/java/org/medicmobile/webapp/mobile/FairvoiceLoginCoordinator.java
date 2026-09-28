@@ -56,6 +56,7 @@ final class FairvoiceLoginCoordinator {
 	private String currentUrl;
 	private WebView codeFormView;
 	private boolean destroyed;
+	private boolean phoneSubmitted;
 	private final Set<String> actions = new HashSet<>();
 	private PhoneFormListener phoneFormListener;
 	private FairvoiceSmsRetriever smsRetriever;
@@ -160,6 +161,7 @@ final class FairvoiceLoginCoordinator {
 		if (Looper.myLooper() != Looper.getMainLooper() || number == null
 			|| !isPhoneFormCurrent(view, navigationId, attemptId)) { return false; }
 		String script = fillAndSubmit("/sms-idp/login/start", "identity", number);
+		phoneSubmitted = true;
 		return runScriptOnce(view, currentUrl, Page.SMS, State.PHONE_ENTRY,
 			"phone", script, "submitted");
 	}
@@ -235,6 +237,7 @@ final class FairvoiceLoginCoordinator {
 			lastLoginNavigationId = navigationId;
 			attemptId++;
 			actions.clear();
+			phoneSubmitted = false;
 			state = State.CHT_LOGIN;
 			return true;
 		}
@@ -252,7 +255,8 @@ final class FairvoiceLoginCoordinator {
 			state = State.PHONE_ENTRY;
 			return true;
 		}
-		if (state == State.PHONE_ENTRY && page == Page.SMS && "phone".equals(match)) {
+		if (state == State.PHONE_ENTRY && page == Page.SMS && "phone".equals(match)
+			&& !phoneSubmitted) {
 			return true;
 		}
 		if (state == State.PHONE_ENTRY && page == Page.SMS && "code".equals(match)) {
@@ -303,6 +307,7 @@ final class FairvoiceLoginCoordinator {
 		navigationId++;
 		currentUrl = null;
 		actions.clear();
+		phoneSubmitted = false;
 		phoneFormNavigationId = -1;
 		codeFormNavigationId = -1;
 		codeFormView = null;

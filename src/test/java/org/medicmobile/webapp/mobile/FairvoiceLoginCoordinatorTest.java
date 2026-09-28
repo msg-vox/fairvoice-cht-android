@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -169,6 +170,7 @@ public class FairvoiceLoginCoordinatorTest {
 		navigate(LOGIN, "login");
 		navigate(RAUTHY, "rauthy");
 		navigate(PHONE, "phone");
+		clearInvocations(retriever);
 		coordinator.cancel();
 		verify(retriever).stop();
 	}
@@ -251,5 +253,22 @@ public class FairvoiceLoginCoordinatorTest {
 		coordinator.onPageReady(view, CODE);
 		callbacks.get(callbacks.size() - 1).onReceiveValue("\"code\"");
 		assertEquals(FairvoiceLoginCoordinator.State.AWAITING_SMS, coordinator.getState());
+	}
+
+	@Test
+	public void submittedPhoneNumberDoesNotReshowDialogOnPhoneFormReturn() {
+		FairvoiceLoginCoordinator.PhoneFormListener listener =
+			mock(FairvoiceLoginCoordinator.PhoneFormListener.class);
+		coordinator.setPhoneFormListener(listener);
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		long navigation = coordinator.getNavigationId();
+		long attempt = coordinator.getAttemptId();
+		verify(listener).onPhoneFormReady(view, navigation, attempt);
+		assertTrue(coordinator.submitPhoneNumber(view, "+447700900000"));
+		navigate(PHONE, "phone");
+		verify(listener, times(1)).onPhoneFormReady(view, navigation, attempt);
+		assertEquals(FairvoiceLoginCoordinator.State.PHONE_ENTRY, coordinator.getState());
 	}
 }
