@@ -54,6 +54,7 @@ final class FairvoiceLoginCoordinator {
 	private long phoneFormNavigationId = -1;
 	private long codeFormNavigationId = -1;
 	private String currentUrl;
+	private WebView codeFormView;
 	private boolean destroyed;
 	private final Set<String> actions = new HashSet<>();
 	private PhoneFormListener phoneFormListener;
@@ -80,6 +81,7 @@ final class FairvoiceLoginCoordinator {
 		actions.clear();
 		phoneFormNavigationId = -1;
 		codeFormNavigationId = -1;
+		codeFormView = null;
 	}
 
 	void onPageReady(WebView view, String url) {
@@ -146,6 +148,7 @@ final class FairvoiceLoginCoordinator {
 			}
 		} else if (page == Page.SMS && "code".equals(match) && state == State.AWAITING_SMS) {
 			codeFormNavigationId = navigation;
+			codeFormView = view;
 			if (smsRetriever != null && smsRetriever.hasCode(attempt)) {
 				onCodeAvailable(navigation, attempt);
 			}
@@ -284,8 +287,13 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	void onCodeAvailable(long navigation, long attempt) {
-		if (!destroyed && state == State.AWAITING_SMS && navigationId == navigation && attemptId == attempt) {
+		if (!destroyed && state == State.AWAITING_SMS && navigationId == navigation && attemptId == attempt
+			&& codeFormNavigationId == navigation && codeFormView != null) {
 			state = State.CODE_ENTRY;
+			String code = smsRetriever == null ? null : smsRetriever.takeCode(attempt);
+			if (code != null) {
+				submitCode(codeFormView, code);
+			}
 		}
 	}
 
@@ -297,6 +305,7 @@ final class FairvoiceLoginCoordinator {
 		actions.clear();
 		phoneFormNavigationId = -1;
 		codeFormNavigationId = -1;
+		codeFormView = null;
 		state = State.MANUAL_FALLBACK;
 	}
 
