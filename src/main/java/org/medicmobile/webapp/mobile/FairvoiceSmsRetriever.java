@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.widget.Toast;
 
 import com.google.android.gms.auth.api.phone.SmsRetriever;
@@ -23,6 +24,7 @@ import java.util.regex.Pattern;
 final class FairvoiceSmsRetriever {
 	interface StartCallback { void onReady(); }
 
+	private static final String LOG_TAG = "FairvoiceSmsRetriever";
 	private static final long WINDOW_MS = 5 * 60 * 1000L;
 	// Sender contract: "Fairvoice login code: 123456\n<11-character app hash>".
 	private static final Pattern MESSAGE = Pattern.compile(
@@ -66,7 +68,9 @@ final class FairvoiceSmsRetriever {
 				if (status.getStatusCode() == CommonStatusCodes.TIMEOUT) {
 					manualFallback();
 				} else if (status.getStatusCode() == CommonStatusCodes.SUCCESS) {
-					String parsed = parse(extras.getString(SmsRetriever.EXTRA_SMS_MESSAGE), expectedHash);
+					String message = extras.getString(SmsRetriever.EXTRA_SMS_MESSAGE);
+					String parsed = parse(message, expectedHash);
+					Log.i(LOG_TAG, "SMS received; format=" + (parsed == null ? "rejected" : "accepted"));
 					if (parsed == null) { manualFallback(); return; }
 					code = parsed;
 					pending = false;
