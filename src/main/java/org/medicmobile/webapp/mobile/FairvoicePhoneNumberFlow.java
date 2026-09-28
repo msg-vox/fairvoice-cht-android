@@ -27,18 +27,22 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 	private final FairvoiceLoginCoordinator coordinator;
 	private final SignInClient signInClient;
 	private final FairvoiceCountryPicker countryPicker;
+	private final FairvoiceSmsRetriever smsRetriever;
 	private WebView view;
 	private long navigation;
 	private long attempt;
 	private AlertDialog dialog;
 	private boolean hintPending;
 	private boolean pickerLaunched;
+	private boolean requestPending;
 
-	FairvoicePhoneNumberFlow(Activity activity, FairvoiceLoginCoordinator coordinator) {
+	FairvoicePhoneNumberFlow(Activity activity, FairvoiceLoginCoordinator coordinator,
+		FairvoiceSmsRetriever smsRetriever) {
 		this.activity = activity;
 		this.coordinator = coordinator;
 		this.signInClient = Identity.getSignInClient(activity);
 		this.countryPicker = new FairvoiceCountryPicker(activity);
+		this.smsRetriever = smsRetriever;
 	}
 
 	@Override public void onPhoneFormReady(WebView webView, long navigationId, long attemptId) {
@@ -156,17 +160,23 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 			.create();
 		dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
 			if (!current()) { dismiss(); return; }
+			if (requestPending) { return; }
 			String number = FairvoicePhoneNumbers.normalize(input.getText().toString(), selectedRegion[0]);
 			if (number == null) {
 				input.setError(activity.getString(R.string.fairvoice_phone_error));
 				input.requestFocus();
 				return;
 			}
-			if (coordinator.submitPhoneNumber(view, number)) {
-				dismiss();
-			} else {
-				coordinator.cancel();
-			}
+			long currentAttempt = attempt;
+			long currentNavigation = navigation;
+			WebView currentView = view;
+			requestPending = true;
+			smsRetriever.start(currentAttempt, () -> {
+				requestPending = false;
+				if (!coordinator.isPhoneFormCurrent(currentView, currentNavigation, currentAttempt)) { return; }
+				if (coordinator.submitPhoneNumber(currentView, number)) { dismiss(); }
+				else { coordinator.cancel(); }
+			});
 		}));
 		dialog.setOnCancelListener(ignored -> coordinator.cancel());
 		dialog.show();
@@ -179,6 +189,7 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 
 	@Override public void onPhoneFormLeft() {
 		view = null;
+		requestPending = false;
 		hintPending = false;
 		countryPicker.dismiss();
 		dismiss();

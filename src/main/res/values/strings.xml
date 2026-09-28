@@ -17,6 +17,7 @@
 	<string name="fairvoice_country_search">Search country or calling code</string>
 	<string name="fairvoice_phone_send">Send login code</string>
 	<string name="fairvoice_phone_web_form">Use web form</string>
+	<string name="fairvoice_sms_manual">Enter the login code from your SMS in the web form.</string>
 
 	<string name="scheme">https</string>
 	<string name="app_host"/>

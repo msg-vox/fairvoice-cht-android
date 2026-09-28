@@ -54,6 +54,7 @@ public class EmbeddedBrowserActivity extends Activity {
 	private MedicAndroidJavascript javascriptInterface;
 	private FairvoiceLoginCoordinator fairvoiceLoginCoordinator;
 	private FairvoicePhoneNumberFlow fairvoicePhoneNumberFlow;
+	private FairvoiceSmsRetriever fairvoiceSmsRetriever;
 	private boolean javascriptInterfaceEnabled;
 	private boolean isMigrationRunning = false;
 
@@ -90,7 +91,10 @@ public class EmbeddedBrowserActivity extends Activity {
 		this.appUrl = settings.getAppUrl();
 		if ("fairvoice".equals(BuildConfig.FLAVOR)) {
 			fairvoiceLoginCoordinator = new FairvoiceLoginCoordinator();
-			fairvoicePhoneNumberFlow = new FairvoicePhoneNumberFlow(this, fairvoiceLoginCoordinator);
+			fairvoiceSmsRetriever = new FairvoiceSmsRetriever(this, fairvoiceLoginCoordinator);
+			fairvoiceLoginCoordinator.setSmsRetriever(fairvoiceSmsRetriever);
+			fairvoicePhoneNumberFlow = new FairvoicePhoneNumberFlow(this, fairvoiceLoginCoordinator,
+				fairvoiceSmsRetriever);
 			fairvoiceLoginCoordinator.setPhoneFormListener(fairvoicePhoneNumberFlow);
 		}
 

@@ -163,6 +163,29 @@ public class FairvoiceLoginCoordinatorTest {
 	}
 
 	@Test
+	public void cancellationStopsSmsListening() {
+		FairvoiceSmsRetriever retriever = mock(FairvoiceSmsRetriever.class);
+		coordinator.setSmsRetriever(retriever);
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		coordinator.cancel();
+		verify(retriever).stop();
+	}
+
+	@Test
+	public void codeCapturedBeforeCodePageIsRecognizedWhenFormAppears() {
+		FairvoiceSmsRetriever retriever = mock(FairvoiceSmsRetriever.class);
+		coordinator.setSmsRetriever(retriever);
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		when(retriever.hasCode(coordinator.getAttemptId())).thenReturn(true);
+		navigate(CODE, "code");
+		assertEquals(FairvoiceLoginCoordinator.State.CODE_ENTRY, coordinator.getState());
+	}
+
+	@Test
 	public void clicksConfirmedLoginAndProviderOnlyOncePerPage() {
 		navigate(LOGIN, "login");
 		assertEquals(2, scripts.size());

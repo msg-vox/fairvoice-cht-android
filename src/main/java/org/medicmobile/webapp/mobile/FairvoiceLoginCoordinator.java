@@ -57,8 +57,10 @@ final class FairvoiceLoginCoordinator {
 	private boolean destroyed;
 	private final Set<String> actions = new HashSet<>();
 	private PhoneFormListener phoneFormListener;
+	private FairvoiceSmsRetriever smsRetriever;
 
 	void setPhoneFormListener(PhoneFormListener listener) { phoneFormListener = listener; }
+	void setSmsRetriever(FairvoiceSmsRetriever retriever) { smsRetriever = retriever; }
 
 	State getState() { return state; }
 	long getNavigationId() { return navigationId; }
@@ -66,6 +68,12 @@ final class FairvoiceLoginCoordinator {
 
 	void onNavigationStarted(String url) {
 		if (destroyed) { return; }
+		if (smsRetriever != null && (!isSmsPath(url, "/sms-idp/authorize", "/sms-idp/login/start")
+			&& !isSmsPath(url, "/sms-idp/login/verify", "/sms-idp/login/verify")
+			|| ((state == State.AWAITING_SMS || state == State.CODE_ENTRY)
+				&& isSmsPath(url, "/sms-idp/authorize", "/sms-idp/authorize")))) {
+			smsRetriever.stop();
+		}
 		if (phoneFormListener != null) { phoneFormListener.onPhoneFormLeft(); }
 		navigationId++;
 		currentUrl = url;
@@ -84,6 +92,7 @@ final class FairvoiceLoginCoordinator {
 		if (page == Page.OTHER || (state == State.IDLE && page != Page.CHT_LOGIN)) {
 			if (state != State.IDLE && state != State.COMPLETE && state != State.MANUAL_FALLBACK) {
 				state = State.MANUAL_FALLBACK;
+				if (smsRetriever != null) { smsRetriever.stop(); }
 			}
 			return;
 		}
@@ -115,6 +124,7 @@ final class FairvoiceLoginCoordinator {
 				view.postDelayed(() -> probe(view, url, page, navigation, attempt, count + 1), PROBE_INTERVAL_MS);
 			} else if (state != State.IDLE && state != State.COMPLETE) {
 				state = State.MANUAL_FALLBACK;
+				if (smsRetriever != null) { smsRetriever.stop(); }
 				log(this, "Fairvoice login: expected page element unavailable");
 			}
 		});
@@ -136,6 +146,9 @@ final class FairvoiceLoginCoordinator {
 			}
 		} else if (page == Page.SMS && "code".equals(match) && state == State.AWAITING_SMS) {
 			codeFormNavigationId = navigation;
+			if (smsRetriever != null && smsRetriever.hasCode(attempt)) {
+				onCodeAvailable(navigation, attempt);
+			}
 		}
 	}
 
@@ -187,6 +200,7 @@ final class FairvoiceLoginCoordinator {
 			if (!isCurrent(view, url, navigation, attempt) || state != expected) { return; }
 			if (!success.equals(decode(result))) {
 				state = State.MANUAL_FALLBACK;
+				if (smsRetriever != null) { smsRetriever.stop(); }
 				log(this, "Fairvoice login: %s action unavailable", action);
 			}
 		}));
@@ -248,11 +262,13 @@ final class FairvoiceLoginCoordinator {
 		}
 		if (page == Page.SMS && "error".equals(match)) {
 			state = State.MANUAL_FALLBACK;
+			if (smsRetriever != null) { smsRetriever.stop(); }
 			return true;
 		}
 		if ((state == State.AWAITING_SMS || state == State.CODE_ENTRY || state == State.MANUAL_FALLBACK)
 			&& page == Page.CHT_RETURN && "complete".equals(match)) {
 			state = State.COMPLETE;
+			if (smsRetriever != null) { smsRetriever.stop(); }
 			actions.clear();
 			return true;
 		}
@@ -274,6 +290,7 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	void cancel() {
+		if (smsRetriever != null) { smsRetriever.stop(); }
 		if (phoneFormListener != null) { phoneFormListener.onPhoneFormLeft(); }
 		navigationId++;
 		currentUrl = null;
