@@ -33,6 +33,7 @@ final class FairvoiceSmsRetriever {
 	private BroadcastReceiver receiver;
 	private Runnable timeout;
 	private long attempt;
+	private long generation;
 	private String code;
 	private String expectedHash;
 	private boolean pending;
@@ -46,6 +47,7 @@ final class FairvoiceSmsRetriever {
 	void start(long attemptId, StartCallback callback) {
 		stop();
 		attempt = attemptId;
+		long activeGeneration = generation;
 		pending = true;
 		readyCallback = callback;
 		try { expectedHash = FairvoiceSmsHash.installed(activity); }
@@ -53,7 +55,8 @@ final class FairvoiceSmsRetriever {
 		if (expectedHash == null) { manualFallback(); return; }
 		receiver = new BroadcastReceiver() {
 			@Override public void onReceive(Context context, Intent intent) {
-				if (!pending || attempt != attemptId || !SmsRetriever.SMS_RETRIEVED_ACTION.equals(intent.getAction())) {
+				if (!pending || generation != activeGeneration || attempt != attemptId
+					|| !SmsRetriever.SMS_RETRIEVED_ACTION.equals(intent.getAction())) {
 					return;
 				}
 				Bundle extras = intent.getExtras();
@@ -82,11 +85,13 @@ final class FairvoiceSmsRetriever {
 			} else {
 				activity.registerReceiver(receiver, filter, SmsRetriever.SEND_PERMISSION, handler);
 			}
-			timeout = () -> { if (pending && attempt == attemptId) { manualFallback(); } };
+			timeout = () -> {
+				if (pending && generation == activeGeneration && attempt == attemptId) { manualFallback(); }
+			};
 			handler.postDelayed(timeout, WINDOW_MS);
 			SmsRetriever.getClient(activity).startSmsRetriever()
 				.addOnCompleteListener(activity, task -> {
-					if (attempt != attemptId || !pending) { return; }
+					if (generation != activeGeneration || attempt != attemptId || !pending) { return; }
 					if (!task.isSuccessful()) { manualFallback(); }
 					else { deliverReady(); }
 				});
@@ -105,6 +110,7 @@ final class FairvoiceSmsRetriever {
 	boolean hasCode(long attemptId) { return attempt == attemptId && code != null; }
 
 	void stop() {
+		generation++;
 		pending = false;
 		code = null;
 		expectedHash = null;
