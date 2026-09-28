@@ -80,7 +80,7 @@ public class SmsSenderTest {
 
 	/**
 	 * Robolectric no longer emulates SDK < 23, so tests covering the pre-M code
-	 * path (still reachable with minSdkVersion 21) have to force SDK_INT instead
+	 * path have to force SDK_INT instead
 	 * of using {@code @Config(sdk = 22)}.
 	 */
 	private void withSdkInt(int sdkInt, Runnable body) {

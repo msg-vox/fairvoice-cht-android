@@ -120,7 +120,7 @@ android {
   defaultConfig {
     //noinspection OldTargetApi
     targetSdkVersion 36
-    minSdkVersion 21 // Android 5.0
+    minSdkVersion 23 // Android 6.0
     versionCode getVersionCode()
     versionName getVersionName()
     //For espresso tests
