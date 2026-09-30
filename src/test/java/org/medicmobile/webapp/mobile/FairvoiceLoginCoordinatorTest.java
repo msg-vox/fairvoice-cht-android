@@ -197,7 +197,8 @@ public class FairvoiceLoginCoordinatorTest {
 		assertEquals(3, scripts.size());
 		navigate(RAUTHY, "rauthy");
 		assertEquals(5, scripts.size());
-		assertTrue(scripts.get(4).contains("Login: FairVoice SMS"));
+		assertTrue(scripts.get(4).contains("indexOf('fairvoice')"));
+		assertTrue(scripts.get(4).contains("button.click()"));
 	}
 
 	@Test

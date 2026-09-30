@@ -31,9 +31,16 @@ final class FairvoiceLoginCoordinator {
 	private static final String RETURN_PROBE = "(function(){return " +
 		"document.querySelector('app-root > div.app-root.bootstrapped')" +
 		"&&!document.querySelector('#login-sso')?'complete':''})()";
-	private static final String RAUTHY_PROBE = "(function(){return " +
-		"document.querySelector('button[name=\"Login: FairVoice SMS\"][type=\"button\"]')" +
-		"?'rauthy':''})()";
+	// Rauthy builds the upstream-provider control's name/aria-label from the
+	// configured provider name ("Login: <name>"), which has changed case and
+	// wording before. Match the provider by a case-insensitive substring of its
+	// name instead of an exact, brittle string.
+	private static final String FIND_PROVIDER = "var buttons=document.querySelectorAll(" +
+		"'button[type=\"button\"]');var button=null;for(var i=0;i<buttons.length;i++){" +
+		"var label=buttons[i].getAttribute('name')||'';" +
+		"if(label.toLowerCase().indexOf('fairvoice')>-1){button=buttons[i];break;}}";
+	private static final String RAUTHY_PROBE = "(function(){" + FIND_PROVIDER +
+		"return button?'rauthy':''})()";
 	private static final String SMS_PROBE = "(function(){if(document.querySelector('p.error')" +
 		"&&document.querySelector('input[name=\"otp\"]'))return 'error';" +
 		"if(document.querySelector('form[action=\"/sms-idp/login/verify\"] input[name=\"otp\"]'))" +
@@ -43,8 +50,7 @@ final class FairvoiceLoginCoordinator {
 	private static final String CLICK_SSO = "(function(){var button=" +
 		"document.querySelector('form#form[action=\"/medic/login\"] button#login-sso');" +
 		"if(!button)return 'missing';button.click();return 'clicked'})()";
-	private static final String CLICK_PROVIDER = "(function(){var button=" +
-		"document.querySelector('button[name=\"Login: FairVoice SMS\"][type=\"button\"]');" +
+	private static final String CLICK_PROVIDER = "(function(){" + FIND_PROVIDER +
 		"if(!button)return 'missing';button.click();return 'clicked'})()";
 
 	private State state = State.IDLE;
