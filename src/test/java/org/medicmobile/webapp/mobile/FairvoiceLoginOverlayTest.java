@@ -1,0 +1,140 @@
+package org.medicmobile.webapp.mobile;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.Activity;
+import android.os.Looper;
+import android.view.View;
+import android.webkit.WebView;
+import android.widget.TextView;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.LooperMode;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28)
+@LooperMode(LooperMode.Mode.PAUSED)
+public class FairvoiceLoginOverlayTest {
+	private Activity activity;
+	private WebView webView;
+	private FairvoiceLoginCoordinator coordinator;
+	private FairvoiceLoginOverlay overlay;
+	private final List<WebView.VisualStateCallback> visualCallbacks = new ArrayList<>();
+
+	@Before
+	public void setup() {
+		activity = Robolectric.buildActivity(Activity.class).setup().get();
+		activity.setContentView(R.layout.main);
+		webView = mock(WebView.class);
+		coordinator = mock(FairvoiceLoginCoordinator.class);
+		doAnswer(invocation -> {
+			visualCallbacks.add(invocation.getArgument(1));
+			return null;
+		}).when(webView).postVisualStateCallback(anyLong(), any());
+		overlay = new FairvoiceLoginOverlay(activity, webView, coordinator);
+		doAnswer(invocation -> {
+			present(FairvoiceLoginCoordinator.Presentation.FALLBACK);
+			return null;
+		}).when(coordinator).cancel();
+	}
+
+	@After
+	public void cleanup() {
+		overlay.destroy();
+		activity.finish();
+	}
+
+	private void present(FairvoiceLoginCoordinator.Presentation presentation) {
+		overlay.onPresentationChanged(presentation, 0, 0);
+	}
+
+	@Test
+	@Config(sdk = 23)
+	public void readyFormIsRevealedOnlyAfterRendering() {
+		assertFalse(overlay.isVisible());
+		present(FairvoiceLoginCoordinator.Presentation.PREPARING);
+		assertTrue(overlay.isVisible());
+		verify(webView).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+		TextView status = activity.findViewById(R.id.fairvoiceLoginStatus);
+		assertEquals(activity.getString(R.string.fairvoice_login_preparing), status.getText().toString());
+		present(FairvoiceLoginCoordinator.Presentation.PHONE_READY);
+		assertTrue(overlay.isVisible());
+		visualCallbacks.get(0).onComplete(0);
+		assertFalse(overlay.isVisible());
+		verify(webView).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+	}
+
+	@Test
+	public void earlySmsSubmissionInvalidatesPendingCodeFormReveal() {
+		present(FairvoiceLoginCoordinator.Presentation.REQUESTING_CODE);
+		present(FairvoiceLoginCoordinator.Presentation.CODE_READY);
+		present(FairvoiceLoginCoordinator.Presentation.SIGNING_IN);
+		visualCallbacks.get(0).onComplete(0);
+		assertTrue(overlay.isVisible());
+		present(FairvoiceLoginCoordinator.Presentation.COMPLETE);
+		visualCallbacks.get(1).onComplete(0);
+		assertFalse(overlay.isVisible());
+	}
+
+	@Test
+	public void timeoutIsNotExtendedByRedirectsOrStatusChanges() {
+		present(FairvoiceLoginCoordinator.Presentation.PREPARING);
+		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20));
+		present(FairvoiceLoginCoordinator.Presentation.SIGNING_IN);
+		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
+		verify(coordinator).cancel();
+		assertFalse(overlay.isVisible());
+	}
+
+	@Test
+	public void waitingForSmsHasNoOverlayTimeout() {
+		present(FairvoiceLoginCoordinator.Presentation.REQUESTING_CODE);
+		present(FairvoiceLoginCoordinator.Presentation.CODE_READY);
+		visualCallbacks.get(0).onComplete(0);
+		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5));
+		verify(coordinator, times(0)).cancel();
+		assertFalse(overlay.isVisible());
+	}
+
+	@Test
+	public void manualActionImmediatelyRevealsWebView() {
+		present(FairvoiceLoginCoordinator.Presentation.PREPARING);
+		activity.findViewById(R.id.fairvoiceLoginManual).performClick();
+		verify(coordinator).cancel();
+		assertFalse(overlay.isVisible());
+	}
+
+	@Test
+	public void staleEventsAndDestroyedCallbacksCannotChangeOverlay() {
+		overlay.onPresentationChanged(FairvoiceLoginCoordinator.Presentation.PREPARING, 1, 0);
+		assertFalse(overlay.isVisible());
+		present(FairvoiceLoginCoordinator.Presentation.PREPARING);
+		present(FairvoiceLoginCoordinator.Presentation.PHONE_READY);
+		overlay.destroy();
+		visualCallbacks.get(0).onComplete(0);
+		present(FairvoiceLoginCoordinator.Presentation.SIGNING_IN);
+		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1));
+		assertFalse(overlay.isVisible());
+		verify(coordinator, times(0)).cancel();
+	}
+
+}

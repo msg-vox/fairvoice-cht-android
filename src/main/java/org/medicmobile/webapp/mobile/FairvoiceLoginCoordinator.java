@@ -350,6 +350,11 @@ final class FairvoiceLoginCoordinator {
 		}
 	}
 
+	/** Only failures for the current document may release its login overlay. */
+	void onLoadFailed(String url) {
+		if (!destroyed && url != null && url.equals(currentUrl)) { cancel(); }
+	}
+
 	void cancel() {
 		if (smsRetriever != null) { smsRetriever.stop(); }
 		if (phoneFormListener != null) { phoneFormListener.onPhoneFormLeft(); }

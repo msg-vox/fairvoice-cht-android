@@ -111,7 +111,7 @@ public class FairvoiceLoginCoordinatorTest {
 		ValueCallback<String> late = callbacks.get(0);
 		navigate("https://evil.example/medic/login", null);
 		late.onReceiveValue("\"login\"");
-		assertEquals(FairvoiceLoginCoordinator.State.IDLE, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
 		assertEquals(0, coordinator.getAttemptId());
 		navigate("http://cht-staging.fairvoice.net/medic/login", null);
 		assertTrue(callbacks.size() == 1);
@@ -314,6 +314,15 @@ public class FairvoiceLoginCoordinatorTest {
 		navigate(RAUTHY, "rauthy");
 		navigate(RETURN, "complete");
 		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+	}
+
+	@Test
+	public void loadFailureCancelsOnlyTheCurrentNavigation() {
+		navigate(LOGIN, "login");
+		coordinator.onLoadFailed("https://example.org/old-page");
+		assertEquals(FairvoiceLoginCoordinator.State.CHT_LOGIN, coordinator.getState());
+		coordinator.onLoadFailed(LOGIN);
+		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
 	}
 
 }

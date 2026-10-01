@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+	<string name="fairvoice_login_preparing">Preparing sign-in…</string>
+	<string name="fairvoice_login_requesting_code">Requesting your code…</string>
+	<string name="fairvoice_login_signing_in">Signing you in…</string>
+	<string name="fairvoice_login_manual">Continue manually</string>
+	<string name="fairvoice_login_timeout">Sign-in is taking longer than expected. Continue using the form.</string>
 	<string name="app_name">CHT Android</string>
 	<string name="fairvoice_phone_confirm_title">Confirm mobile number</string>
 	<string name="fairvoice_phone_enter_title">Enter mobile number</string>

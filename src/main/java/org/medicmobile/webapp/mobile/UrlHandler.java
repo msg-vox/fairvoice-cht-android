@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -139,6 +140,7 @@ public class UrlHandler extends WebViewClient {
 	@Override
 	public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
 		logError(errorCode, description, failingUrl);
+		if (fairvoiceLoginCoordinator != null) { fairvoiceLoginCoordinator.onLoadFailed(failingUrl); }
 
 		if (!this.settings.isRootUrl(failingUrl)) {
 			super.onReceivedError(view, errorCode, description, failingUrl);
@@ -156,6 +158,9 @@ public class UrlHandler extends WebViewClient {
 		int code = error.getErrorCode();
 
 		logError(code, description, failingUrl);
+		if (request.isForMainFrame() && fairvoiceLoginCoordinator != null) {
+			fairvoiceLoginCoordinator.onLoadFailed(failingUrl);
+		}
 
 		if (!this.settings.isRootUrl(failingUrl)) {
 			super.onReceivedError(view, request, error);
@@ -163,6 +168,14 @@ public class UrlHandler extends WebViewClient {
 		}
 
 		processError(view, code, description);
+	}
+
+	@RequiresApi(23)
+	@Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+		if (request.isForMainFrame() && fairvoiceLoginCoordinator != null) {
+			fairvoiceLoginCoordinator.onLoadFailed(request.getUrl().toString());
+		}
+		super.onReceivedHttpError(view, request, response);
 	}
 
 	private void logError(int errorCode, String errorDescription, String failingUrl) {

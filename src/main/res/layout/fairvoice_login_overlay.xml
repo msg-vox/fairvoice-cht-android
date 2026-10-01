@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	android:id="@+id/fairvoiceLoginOverlay"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:background="?android:attr/colorBackground"
+	android:clickable="true"
+	android:focusable="true"
+	android:focusableInTouchMode="true"
+	android:gravity="center"
+	android:orientation="vertical"
+	android:padding="24dp"
+	android:visibility="gone">
+
+	<ProgressBar
+		android:layout_width="48dp"
+		android:layout_height="48dp"
+		android:importantForAccessibility="no"
+		android:indeterminate="true" />
+
+	<TextView
+		android:id="@+id/fairvoiceLoginStatus"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="24dp"
+		android:accessibilityLiveRegion="polite"
+		android:gravity="center"
+		android:textAppearance="?android:attr/textAppearanceMedium" />
+
+	<Button
+		android:id="@+id/fairvoiceLoginManual"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="24dp"
+		android:text="@string/fairvoice_login_manual"
+		android:textAllCaps="false" />
+</LinearLayout>

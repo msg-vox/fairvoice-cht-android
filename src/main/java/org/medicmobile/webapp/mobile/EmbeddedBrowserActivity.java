@@ -53,6 +53,7 @@ public class EmbeddedBrowserActivity extends Activity {
 	private ChtExternalAppHandler chtExternalAppHandler;
 	private MedicAndroidJavascript javascriptInterface;
 	private FairvoiceLoginCoordinator fairvoiceLoginCoordinator;
+	private FairvoiceLoginOverlay fairvoiceLoginOverlay;
 	private FairvoicePhoneNumberFlow fairvoicePhoneNumberFlow;
 	private FairvoiceSmsRetriever fairvoiceSmsRetriever;
 	private boolean javascriptInterfaceEnabled;
@@ -119,6 +120,9 @@ public class EmbeddedBrowserActivity extends Activity {
 		}
 
 		container = findViewById(R.id.wbvMain);
+		if (fairvoiceLoginCoordinator != null) {
+			fairvoiceLoginOverlay = new FairvoiceLoginOverlay(this, container, fairvoiceLoginCoordinator);
+		}
 
 		getFragmentManager()
 			.beginTransaction()
@@ -203,6 +207,7 @@ public class EmbeddedBrowserActivity extends Activity {
 
 	@Override
 	protected void onDestroy() {
+		if (fairvoiceLoginOverlay != null) { fairvoiceLoginOverlay.destroy(); }
 		if (fairvoiceLoginCoordinator != null) {
 			fairvoiceLoginCoordinator.destroy();
 		}
@@ -211,6 +216,10 @@ public class EmbeddedBrowserActivity extends Activity {
 
 	@Override public void onBackPressed() {
 		trace(this, "onBackPressed()");
+		if (fairvoiceLoginOverlay != null && fairvoiceLoginOverlay.isVisible()) {
+			fairvoiceLoginOverlay.continueManually();
+			return;
+		}
 		container.evaluateJavascript(
 				"angular.element(document.body).injector().get('AndroidApi').v1.back()",
 				backButtonHandler);
