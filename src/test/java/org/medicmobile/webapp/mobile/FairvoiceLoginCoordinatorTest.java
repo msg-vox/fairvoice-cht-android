@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
@@ -323,6 +324,45 @@ public class FairvoiceLoginCoordinatorTest {
 		assertEquals(FairvoiceLoginCoordinator.State.CHT_LOGIN, coordinator.getState());
 		coordinator.onLoadFailed(LOGIN);
 		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+	}
+
+	@Test
+	public void bufferedSmsIsSubmittedImmediatelyWhenTheCodeFormAppears() {
+		FairvoiceSmsRetriever retriever = mock(FairvoiceSmsRetriever.class);
+		coordinator.setSmsRetriever(retriever);
+		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
+		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		long attempt = coordinator.getAttemptId();
+		when(retriever.hasCode(attempt)).thenReturn(true);
+		when(retriever.takeCode(attempt)).thenReturn("123456");
+		navigate(CODE, "code");
+		assertEquals(FairvoiceLoginCoordinator.Presentation.SIGNING_IN, events.get(events.size() - 1));
+		assertTrue(scripts.get(scripts.size() - 1).contains("input.value=\"123456\""));
+		int count = scripts.size();
+		coordinator.onCodeAvailable(coordinator.getNavigationId(), attempt);
+		assertEquals(count, scripts.size());
+	}
+
+	@Test
+	public void missingLoginElementsReleaseTheProvisionalOverlay() {
+		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
+		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
+		doAnswer(invocation -> {
+			Runnable probe = invocation.getArgument(0);
+			probe.run();
+			return true;
+		}).when(view).postDelayed(any(), anyLong());
+		doAnswer(invocation -> {
+			ValueCallback<String> callback = invocation.getArgument(1);
+			callback.onReceiveValue("\"\"");
+			return null;
+		}).when(view).evaluateJavascript(anyString(), any());
+		navigate(LOGIN, null);
+		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.Presentation.FALLBACK, events.get(events.size() - 1));
 	}
 
 }

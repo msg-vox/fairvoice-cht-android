@@ -158,7 +158,11 @@ public class UrlHandler extends WebViewClient {
 		int code = error.getErrorCode();
 
 		logError(code, description, failingUrl);
-		if (request.isForMainFrame() && fairvoiceLoginCoordinator != null) {
+		if (!request.isForMainFrame()) {
+			super.onReceivedError(view, request, error);
+			return;
+		}
+		if (fairvoiceLoginCoordinator != null) {
 			fairvoiceLoginCoordinator.onLoadFailed(failingUrl);
 		}
 
@@ -170,7 +174,6 @@ public class UrlHandler extends WebViewClient {
 		processError(view, code, description);
 	}
 
-	@RequiresApi(23)
 	@Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
 		if (request.isForMainFrame() && fairvoiceLoginCoordinator != null) {
 			fairvoiceLoginCoordinator.onLoadFailed(request.getUrl().toString());

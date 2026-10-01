@@ -4,9 +4,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.times;
@@ -16,6 +19,8 @@ import static org.mockito.Mockito.when;
 import android.content.Context;
 import android.net.Uri;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 
 import androidx.browser.customtabs.CustomTabsIntent;
@@ -163,4 +168,41 @@ public class UrlHandlerTest {
 		verify(coordinator).onNavigationStarted(APP_URL + "/medic/login");
 		verify(coordinator).onPageReady(webView, APP_URL + "/medic/login");
 	}
+	@Test
+	public void mainFrameHttpErrorReleasesLoginOverlay() {
+		FairvoiceLoginCoordinator coordinator = mock(FairvoiceLoginCoordinator.class);
+		handler = new UrlHandler(parentActivity, settingsStore, coordinator);
+		String url = "https://sms-idp.fairvoice.net/sms-idp/login/start";
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse(url));
+		when(webResourceRequest.isForMainFrame()).thenReturn(true);
+		handler.onReceivedHttpError(webView, webResourceRequest, mock(WebResourceResponse.class));
+		verify(coordinator).onLoadFailed(url);
+	}
+
+	@Test
+	public void mainFrameNetworkErrorReleasesLoginOverlay() {
+		FairvoiceLoginCoordinator coordinator = mock(FairvoiceLoginCoordinator.class);
+		handler = new UrlHandler(parentActivity, settingsStore, coordinator);
+		String url = "https://sms-idp.fairvoice.net/sms-idp/login/start";
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse(url));
+		when(webResourceRequest.isForMainFrame()).thenReturn(true);
+		WebResourceError error = mock(WebResourceError.class);
+		when(error.getDescription()).thenReturn("Connection failed");
+		handler.onReceivedError(webView, webResourceRequest, error);
+		verify(coordinator, atLeastOnce()).onLoadFailed(url);
+	}
+
+	@Test
+	public void subresourceFailuresDoNotInterruptLoginEvenAtRootUrl() {
+		FairvoiceLoginCoordinator coordinator = mock(FairvoiceLoginCoordinator.class);
+		handler = new UrlHandler(parentActivity, settingsStore, coordinator);
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse(APP_URL));
+		when(webResourceRequest.isForMainFrame()).thenReturn(false);
+		when(settingsStore.isRootUrl(APP_URL)).thenReturn(true);
+		handler.onReceivedHttpError(webView, webResourceRequest, mock(WebResourceResponse.class));
+		handler.onReceivedError(webView, webResourceRequest, mock(WebResourceError.class));
+		verify(coordinator, never()).onLoadFailed(any());
+		verify(parentActivity, never()).evaluateJavascript(any(), anyBoolean());
+	}
+
 }
