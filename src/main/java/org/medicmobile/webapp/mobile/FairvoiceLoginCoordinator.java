@@ -21,7 +21,13 @@ final class FairvoiceLoginCoordinator {
 	enum State { IDLE, CHT_LOGIN, RAUTHY_SELECTION, PHONE_ENTRY, AWAITING_SMS,
 		CODE_ENTRY, COMPLETE, MANUAL_FALLBACK }
 
-	private enum Page { CHT_LOGIN, CHT_RETURN, RAUTHY, SMS, OTHER }
+	/** UI intent is separate from authentication state: forms can be submitting. */
+	enum Presentation { HIDDEN, PREPARING, REQUESTING_CODE, PHONE_READY, CODE_READY, SIGNING_IN, COMPLETE, FALLBACK }
+	interface PresentationListener {
+		void onPresentationChanged(Presentation presentation, long navigation, long attempt);
+	}
+
+	private enum Page { CHT_LOGIN, CHT_RETURN, CHT_CALLBACK, RAUTHY, SMS, OTHER }
 
 	private static final int MAX_PROBES = 20;
 	private static final long PROBE_INTERVAL_MS = 250;
@@ -63,12 +69,33 @@ final class FairvoiceLoginCoordinator {
 	private WebView codeFormView;
 	private boolean destroyed;
 	private boolean phoneSubmitted;
+	private boolean codeSubmitted;
+	private Presentation presentation = Presentation.HIDDEN;
+	private PresentationListener presentationListener;
 	private final Set<String> actions = new HashSet<>();
 	private PhoneFormListener phoneFormListener;
 	private FairvoiceSmsRetriever smsRetriever;
 
 	void setPhoneFormListener(PhoneFormListener listener) { phoneFormListener = listener; }
 	void setSmsRetriever(FairvoiceSmsRetriever retriever) { smsRetriever = retriever; }
+
+	void setPresentationListener(PresentationListener listener) {
+		presentationListener = listener;
+		if (listener != null) { listener.onPresentationChanged(presentation, navigationId, attemptId); }
+	}
+
+	private void present(Presentation next) {
+		presentation = next;
+		if (presentationListener != null) {
+			presentationListener.onPresentationChanged(next, navigationId, attemptId);
+		}
+	}
+
+	private void fallback() {
+		state = State.MANUAL_FALLBACK;
+		if (smsRetriever != null) { smsRetriever.stop(); }
+		present(Presentation.FALLBACK);
+	}
 
 	State getState() { return state; }
 	long getNavigationId() { return navigationId; }
@@ -89,6 +116,13 @@ final class FairvoiceLoginCoordinator {
 		phoneFormNavigationId = -1;
 		codeFormNavigationId = -1;
 		codeFormView = null;
+		if (pageFor(url) == Page.CHT_LOGIN) {
+			present(Presentation.PREPARING);
+		} else if (state != State.IDLE && state != State.COMPLETE && state != State.MANUAL_FALLBACK) {
+			present(state == State.AWAITING_SMS || state == State.CODE_ENTRY
+				? Presentation.SIGNING_IN : state == State.PHONE_ENTRY
+				? Presentation.REQUESTING_CODE : Presentation.PREPARING);
+		}
 	}
 
 	void onPageReady(WebView view, String url) {
@@ -98,10 +132,10 @@ final class FairvoiceLoginCoordinator {
 		}
 		if (destroyed || currentUrl == null || !currentUrl.equals(url)) { return; }
 		Page page = pageFor(url);
+		if (page == Page.CHT_CALLBACK) { return; }
 		if (page == Page.OTHER || (state == State.IDLE && page != Page.CHT_LOGIN)) {
-			if (state != State.IDLE && state != State.COMPLETE && state != State.MANUAL_FALLBACK) {
-				state = State.MANUAL_FALLBACK;
-				if (smsRetriever != null) { smsRetriever.stop(); }
+			if (presentation != Presentation.HIDDEN && state != State.COMPLETE && state != State.MANUAL_FALLBACK) {
+				fallback();
 			}
 			return;
 		}
@@ -131,9 +165,8 @@ final class FairvoiceLoginCoordinator {
 			}
 			if (count + 1 < MAX_PROBES) {
 				view.postDelayed(() -> probe(view, url, page, navigation, attempt, count + 1), PROBE_INTERVAL_MS);
-			} else if (state != State.IDLE && state != State.COMPLETE) {
-				state = State.MANUAL_FALLBACK;
-				if (smsRetriever != null) { smsRetriever.stop(); }
+			} else if (state != State.COMPLETE) {
+				fallback();
 				log(this, "Fairvoice login: expected page element unavailable");
 			}
 		});
@@ -147,8 +180,9 @@ final class FairvoiceLoginCoordinator {
 		} else if (page == Page.RAUTHY && "rauthy".equals(match)) {
 			runScriptOnce(view, url, page, State.RAUTHY_SELECTION,
 				"provider", CLICK_PROVIDER, "clicked");
-		} else if (page == Page.SMS && "phone".equals(match) && state == State.PHONE_ENTRY) {
+		} else if (page == Page.SMS && "phone".equals(match) && state == State.PHONE_ENTRY && !phoneSubmitted) {
 			phoneFormNavigationId = navigation;
+			present(Presentation.PHONE_READY);
 			if (phoneFormListener != null) {
 				runOnce(State.PHONE_ENTRY, navigation, attempt, "phone-hint",
 					() -> phoneFormListener.onPhoneFormReady(view, navigation, attempt));
@@ -156,9 +190,12 @@ final class FairvoiceLoginCoordinator {
 		} else if (page == Page.SMS && "code".equals(match) && state == State.AWAITING_SMS) {
 			codeFormNavigationId = navigation;
 			codeFormView = view;
+			if (!codeSubmitted) { present(Presentation.CODE_READY); }
 			if (smsRetriever != null && smsRetriever.hasCode(attempt)) {
 				onCodeAvailable(navigation, attempt);
 			}
+		} else if (state == State.COMPLETE) {
+			present(Presentation.COMPLETE);
 		}
 	}
 
@@ -167,7 +204,6 @@ final class FairvoiceLoginCoordinator {
 		if (Looper.myLooper() != Looper.getMainLooper() || number == null
 			|| !isPhoneFormCurrent(view, navigationId, attemptId)) { return false; }
 		String script = fillAndSubmit("/sms-idp/login/start", "identity", number);
-		phoneSubmitted = true;
 		return runScriptOnce(view, currentUrl, Page.SMS, State.PHONE_ENTRY,
 			"phone", script, "submitted");
 	}
@@ -207,14 +243,22 @@ final class FairvoiceLoginCoordinator {
 		long navigation = navigationId;
 		long attempt = attemptId;
 		if (!isCurrent(view, url, navigation, attempt) || pageFor(url) != page) { return false; }
-		return runOnce(expected, navigation, attempt, action, () -> view.evaluateJavascript(script, result -> {
-			if (!isCurrent(view, url, navigation, attempt) || state != expected) { return; }
-			if (!success.equals(decode(result))) {
-				state = State.MANUAL_FALLBACK;
-				if (smsRetriever != null) { smsRetriever.stop(); }
-				log(this, "Fairvoice login: %s action unavailable", action);
-			}
-		}));
+		return runOnce(expected, navigation, attempt, action, () -> {
+			if ("phone".equals(action)) {
+				phoneSubmitted = true;
+				present(Presentation.REQUESTING_CODE);
+			} else if ("code".equals(action)) {
+				codeSubmitted = true;
+				present(Presentation.SIGNING_IN);
+			} else { present(Presentation.PREPARING); }
+			view.evaluateJavascript(script, result -> {
+				if (!isCurrent(view, url, navigation, attempt) || state != expected) { return; }
+				if (!success.equals(decode(result))) {
+					fallback();
+					log(this, "Fairvoice login: %s action unavailable", action);
+				}
+			});
+		});
 	}
 
 	private static boolean isSmsPath(String url, String first, String second) {
@@ -244,6 +288,7 @@ final class FairvoiceLoginCoordinator {
 			attemptId++;
 			actions.clear();
 			phoneSubmitted = false;
+			codeSubmitted = false;
 			state = State.CHT_LOGIN;
 			return true;
 		}
@@ -274,12 +319,10 @@ final class FairvoiceLoginCoordinator {
 			return true;
 		}
 		if (page == Page.SMS && "error".equals(match)) {
-			state = State.MANUAL_FALLBACK;
-			if (smsRetriever != null) { smsRetriever.stop(); }
+			fallback();
 			return true;
 		}
-		if ((state == State.AWAITING_SMS || state == State.CODE_ENTRY || state == State.MANUAL_FALLBACK)
-			&& page == Page.CHT_RETURN && "complete".equals(match)) {
+		if (page == Page.CHT_RETURN && "complete".equals(match)) {
 			state = State.COMPLETE;
 			if (smsRetriever != null) { smsRetriever.stop(); }
 			actions.clear();
@@ -317,12 +360,15 @@ final class FairvoiceLoginCoordinator {
 		phoneFormNavigationId = -1;
 		codeFormNavigationId = -1;
 		codeFormView = null;
+		codeSubmitted = false;
 		state = State.MANUAL_FALLBACK;
+		present(Presentation.FALLBACK);
 	}
 
 	void destroy() {
 		cancel();
 		destroyed = true;
+		presentationListener = null;
 	}
 
 	private static Page pageFor(String url) {
@@ -333,6 +379,7 @@ final class FairvoiceLoginCoordinator {
 		if ("cht-staging.fairvoice.net".equals(uri.getHost())) {
 			if ("/medic/login".equals(path)) { return Page.CHT_LOGIN; }
 			if ("/".equals(path)) { return Page.CHT_RETURN; }
+			if ("/medic/login/oidc".equals(path)) { return Page.CHT_CALLBACK; }
 		} else if ("auth.fairvoice.net".equals(uri.getHost())
 			&& "/auth/v1/oidc/authorize".equals(path)) {
 			return Page.RAUTHY;

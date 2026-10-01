@@ -272,4 +272,48 @@ public class FairvoiceLoginCoordinatorTest {
 		verify(listener, times(1)).onPhoneFormReady(view, navigation, attempt);
 		assertEquals(FairvoiceLoginCoordinator.State.PHONE_ENTRY, coordinator.getState());
 	}
+	@Test
+	public void presentationCoversSubmissionsAndRevealsReadyForms() {
+		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
+		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
+		assertEquals(FairvoiceLoginCoordinator.Presentation.HIDDEN, events.get(events.size() - 1));
+		navigate(LOGIN, "login");
+		assertEquals(FairvoiceLoginCoordinator.Presentation.PREPARING, events.get(events.size() - 1));
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		assertEquals(FairvoiceLoginCoordinator.Presentation.PHONE_READY, events.get(events.size() - 1));
+		assertTrue(coordinator.submitPhoneNumber(view, "+447700900000"));
+		assertEquals(FairvoiceLoginCoordinator.Presentation.REQUESTING_CODE, events.get(events.size() - 1));
+		navigate(CODE, "code");
+		assertEquals(FairvoiceLoginCoordinator.Presentation.CODE_READY, events.get(events.size() - 1));
+		coordinator.onCodeAvailable(coordinator.getNavigationId(), coordinator.getAttemptId());
+		assertTrue(coordinator.submitCode(view, "123456"));
+		assertEquals(FairvoiceLoginCoordinator.Presentation.SIGNING_IN, events.get(events.size() - 1));
+		navigate(RETURN + "medic/login/oidc?code=secret", null);
+		assertEquals(FairvoiceLoginCoordinator.Presentation.SIGNING_IN, events.get(events.size() - 1));
+		navigate(RETURN, "complete");
+		assertEquals(FairvoiceLoginCoordinator.Presentation.COMPLETE, events.get(events.size() - 1));
+	}
+
+	@Test
+	public void cancellationInvalidatesPendingPresentationCallbacks() {
+		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
+		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
+		navigate(LOGIN, null);
+		ValueCallback<String> late = callbacks.get(0);
+		coordinator.cancel();
+		int count = events.size();
+		late.onReceiveValue("\"login\"");
+		assertEquals(count, events.size());
+		assertEquals(FairvoiceLoginCoordinator.Presentation.FALLBACK, events.get(count - 1));
+	}
+
+	@Test
+	public void existingProviderSessionCanCompleteWithoutSms() {
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(RETURN, "complete");
+		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+	}
+
 }
