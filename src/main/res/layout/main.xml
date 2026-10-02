@@ -10,7 +10,7 @@
 	<include layout="@layout/fairvoice_login_overlay" />
   <Button
     android:id="@+id/fairvoiceLoginReset"
-    style="?android:attr/borderlessButtonStyle"
+    style="@style/FairvoiceLoginResetButton"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom|end"

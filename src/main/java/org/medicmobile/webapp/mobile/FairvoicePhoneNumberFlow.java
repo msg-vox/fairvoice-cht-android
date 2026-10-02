@@ -153,7 +153,7 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 		TextView help = new TextView(activity);
 		help.setText(R.string.fairvoice_phone_help);
 		content.addView(help);
-		Button reset = new Button(activity, null, android.R.attr.borderlessButtonStyle);
+		Button reset = new Button(activity, null, 0, R.style.FairvoiceLoginResetButton);
 		reset.setText(R.string.fairvoice_login_reset);
 		reset.setTextSize(14);
 		reset.setAllCaps(false);
