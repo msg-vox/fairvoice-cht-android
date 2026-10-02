@@ -121,7 +121,10 @@ final class FairvoiceLoginCoordinator {
 		navigationId++;
 		currentUrl = url;
 		Page page = pageFor(url);
-		resetAvailable = page != Page.OTHER && (page != Page.CHT_RETURN || resetAvailable);
+		// Recovery is available throughout the providers, even on pages that the
+		// automation does not recognize (for example a different SMS code route).
+		resetAvailable = isLoginProvider(url)
+			|| (page != Page.OTHER && (page != Page.CHT_RETURN || resetAvailable));
 		actions.clear();
 		phoneFormNavigationId = -1;
 		codeFormNavigationId = -1;
@@ -472,5 +475,13 @@ final class FairvoiceLoginCoordinator {
 			return Page.SMS;
 		}
 		return Page.OTHER;
+	}
+
+	private static boolean isLoginProvider(String url) {
+		if (url == null) { return false; }
+		Uri uri = Uri.parse(url);
+		return "https".equals(uri.getScheme()) && uri.getPort() == -1
+			&& ("auth.fairvoice.net".equals(uri.getHost())
+				|| "sms-idp.fairvoice.net".equals(uri.getHost()));
 	}
 }

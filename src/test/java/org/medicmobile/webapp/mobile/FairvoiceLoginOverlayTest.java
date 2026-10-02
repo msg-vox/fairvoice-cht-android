@@ -69,6 +69,23 @@ public class FairvoiceLoginOverlayTest {
 	}
 
 	@Test
+	public void manualSmsCodePageShowsResetWithRealCoordinator() {
+		overlay.destroy();
+		coordinator = new FairvoiceLoginCoordinator();
+		overlay = new FairvoiceLoginOverlay(activity, webView, coordinator);
+		coordinator.onNavigationStarted("https://cht-staging.fairvoice.net/medic/login");
+		coordinator.chooseManualLogin();
+		coordinator.onNavigationStarted("https://sms-idp.fairvoice.net/login/verify");
+		View reset = activity.findViewById(R.id.fairvoiceLoginReset);
+		assertFalse(overlay.isVisible());
+		assertEquals(View.VISIBLE, reset.getVisibility());
+		reset.performClick();
+		verify(webView).loadUrl("https://cht-staging.fairvoice.net/medic/login");
+		assertTrue(overlay.isVisible());
+		assertEquals(View.VISIBLE, activity.findViewById(R.id.fairvoiceLoginChoices).getVisibility());
+	}
+
+	@Test
 	public void resetRemainsAvailableOnFormsAndFallbackButHidesAfterLogin() {
 		when(coordinator.isResetAvailable()).thenReturn(true);
 		View reset = activity.findViewById(R.id.fairvoiceLoginReset);

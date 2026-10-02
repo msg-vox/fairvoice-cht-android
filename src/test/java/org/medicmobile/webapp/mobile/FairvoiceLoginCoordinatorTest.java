@@ -61,6 +61,33 @@ public class FairvoiceLoginCoordinatorTest {
 	}
 
 	@Test
+	public void resetIsAvailableOnUnrecognizedSmsCodeRoutesInManualLogin() {
+		coordinator.onNavigationStarted(LOGIN);
+		coordinator.chooseManualLogin();
+		String codeUrl = "https://sms-idp.fairvoice.net/login/verify";
+		when(view.getUrl()).thenReturn(codeUrl);
+		coordinator.onNavigationStarted(codeUrl);
+		coordinator.onPageReady(view, codeUrl);
+		assertTrue(coordinator.isResetAvailable());
+		assertTrue(scripts.isEmpty());
+		coordinator.resetLogin(view);
+		verify(view).loadUrl(LOGIN);
+	}
+
+	@Test
+	public void resetRemainsAvailableWhenUnrecognizedProviderPageFallsBack() {
+		navigate(LOGIN, "login");
+		String codeUrl = "https://sms-idp.fairvoice.net/sms-idp/login/code";
+		when(view.getUrl()).thenReturn(codeUrl);
+		coordinator.onNavigationStarted(codeUrl);
+		coordinator.onPageReady(view, codeUrl);
+		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+		assertTrue(coordinator.isResetAvailable());
+		coordinator.onNavigationStarted("https://example.org/login/verify");
+		assertFalse(coordinator.isResetAvailable());
+	}
+
+	@Test
 	public void resetFromCodeStopsRetrievalAndInvalidatesPendingWork() {
 		FairvoiceSmsRetriever retriever = mock(FairvoiceSmsRetriever.class);
 		coordinator.setSmsRetriever(retriever);
