@@ -130,7 +130,8 @@ final class FairvoiceLoginCoordinator {
 			view.post(() -> onPageReady(view, url));
 			return;
 		}
-		if (destroyed || currentUrl == null || !currentUrl.equals(url)) { return; }
+		if (destroyed || currentUrl == null || (!currentUrl.equals(url)
+			&& !isSameReturnDocument(currentUrl, url))) { return; }
 		Page page = pageFor(url);
 		if (page == Page.CHT_CALLBACK) { return; }
 		if (page == Page.OTHER || (state == State.IDLE && page != Page.CHT_LOGIN)) {
@@ -147,11 +148,11 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	private void probe(WebView view, String url, Page page, long navigation, long attempt, int count) {
-		if (!isCurrent(view, url, navigation, attempt)) { return; }
+		if (!isProbeCurrent(view, url, page, navigation, attempt)) { return; }
 		String script = page == Page.CHT_LOGIN ? LOGIN_PROBE : page == Page.CHT_RETURN
 			? RETURN_PROBE : page == Page.RAUTHY ? RAUTHY_PROBE : SMS_PROBE;
 		view.evaluateJavascript(script, result -> {
-			if (!isCurrent(view, url, navigation, attempt)) { return; }
+			if (!isProbeCurrent(view, url, page, navigation, attempt)) { return; }
 			String match = decode(result);
 			if (page == Page.SMS && (("phone".equals(match)
 				&& !isSmsPath(url, "/sms-idp/authorize", "/sms-idp/login/start"))
@@ -270,6 +271,19 @@ final class FairvoiceLoginCoordinator {
 	private boolean isCurrent(WebView view, String url, long navigation, long attempt) {
 		return !destroyed && url != null && navigationId == navigation && attemptId == attempt
 			&& url.equals(currentUrl) && url.equals(view.getUrl());
+	}
+
+	/** Angular's hash routing changes the return URL without replacing its document. */
+	private boolean isProbeCurrent(WebView view, String url, Page page, long navigation, long attempt) {
+		if (page != Page.CHT_RETURN) { return isCurrent(view, url, navigation, attempt); }
+		return !destroyed && navigationId == navigation && attemptId == attempt
+			&& isSameReturnDocument(url, currentUrl) && isSameReturnDocument(url, view.getUrl());
+	}
+
+	private static boolean isSameReturnDocument(String first, String second) {
+		return pageFor(first) == Page.CHT_RETURN && pageFor(second) == Page.CHT_RETURN
+			&& Uri.parse(first).buildUpon().fragment(null).build()
+				.equals(Uri.parse(second).buildUpon().fragment(null).build());
 	}
 
 	private static String decode(String result) {

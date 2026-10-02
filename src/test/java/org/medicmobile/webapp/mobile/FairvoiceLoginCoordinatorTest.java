@@ -119,6 +119,83 @@ public class FairvoiceLoginCoordinatorTest {
 	}
 
 	@Test
+	public void returnHashChangedBeforePageFinishedStillCompletes() {
+		navigate(LOGIN, "login");
+		coordinator.onNavigationStarted(RETURN);
+		when(view.getUrl()).thenReturn(RETURN + "#/tasks");
+		coordinator.onPageReady(view, RETURN + "#/tasks");
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"complete\"");
+		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+	}
+
+	@Test
+	public void secondLoginWithHashChangedDuringProbeStillRevealsApp() {
+		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
+		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		navigate(CODE, "code");
+		navigate(RETURN, "complete");
+		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		navigate(CODE, "code");
+		navigate(RETURN, null);
+		when(view.getUrl()).thenReturn(RETURN + "#/contacts");
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"complete\"");
+		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.Presentation.COMPLETE, events.get(events.size() - 1));
+	}
+
+	@Test
+	public void returnProbeContinuesPollingAfterHashChanges() {
+		navigate(LOGIN, "login");
+		doAnswer(invocation -> {
+			Runnable probe = invocation.getArgument(0);
+			probe.run();
+			return true;
+		}).when(view).postDelayed(any(), anyLong());
+		navigate(RETURN, null);
+		when(view.getUrl()).thenReturn(RETURN + "#/tasks");
+		int count = callbacks.size();
+		callbacks.get(count - 1).onReceiveValue("\"\"");
+		assertEquals(count + 1, callbacks.size());
+		callbacks.get(count).onReceiveValue("\"complete\"");
+		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+	}
+
+	@Test
+	public void returnProbeRejectsOtherDocumentsAndNewNavigations() {
+		String[] changedUrls = { RETURN + "?other=1#/tasks", RETURN + "medic/login",
+			"https://evil.example/#/tasks" };
+		for (String changedUrl : changedUrls) {
+			navigate(LOGIN, "login");
+			navigate(RETURN, null);
+			when(view.getUrl()).thenReturn(changedUrl);
+			callbacks.get(callbacks.size() - 1).onReceiveValue("\"complete\"");
+			assertEquals(FairvoiceLoginCoordinator.State.CHT_LOGIN, coordinator.getState());
+		}
+		navigate(LOGIN, "login");
+		navigate(RETURN, null);
+		ValueCallback<String> late = callbacks.get(callbacks.size() - 1);
+		coordinator.onNavigationStarted(RETURN + "#/tasks");
+		when(view.getUrl()).thenReturn(RETURN + "#/tasks");
+		late.onReceiveValue("\"complete\"");
+		assertEquals(FairvoiceLoginCoordinator.State.CHT_LOGIN, coordinator.getState());
+	}
+
+	@Test
+	public void phoneSubmissionStillRequiresExactUrlIncludingHash() {
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		when(view.getUrl()).thenReturn(PHONE + "#changed");
+		assertFalse(coordinator.submitPhoneNumber(view, "+447700900000"));
+	}
+
+	@Test
 	public void actionsAreOncePerNavigationAndAttempt() {
 		navigate(LOGIN, "login");
 		long navigation = coordinator.getNavigationId();
