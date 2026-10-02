@@ -77,6 +77,46 @@ public class FairvoiceLoginCoordinatorTest {
 	}
 
 	@Test
+	public void successfulSmsReturnDoesNotAskForLoginChoiceAgain() {
+		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
+		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		navigate(CODE, "code");
+		assertEquals(FairvoiceLoginCoordinator.State.AWAITING_SMS, coordinator.getState());
+		// The server can revisit its login URL during the successful callback chain.
+		navigate(RETURN + "medic/login/oidc?code=secret", null);
+		when(view.getUrl()).thenReturn(LOGIN);
+		coordinator.onNavigationStarted(LOGIN);
+		assertEquals(FairvoiceLoginCoordinator.Presentation.SIGNING_IN, events.get(events.size() - 1));
+		coordinator.onPageReady(view, LOGIN);
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"login\"");
+		assertTrue(scripts.get(scripts.size() - 1).contains("button.click()"));
+		navigate(RETURN, "complete");
+		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.Presentation.COMPLETE, events.get(events.size() - 1));
+		assertEquals(1, events.stream().filter(event -> event == FairvoiceLoginCoordinator.Presentation.CHOICE).count());
+		// Logging out starts a fresh flow and offers the choice again.
+		coordinator.onNavigationStarted(LOGIN);
+		assertEquals(FairvoiceLoginCoordinator.Presentation.CHOICE, events.get(events.size() - 1));
+	}
+
+	@Test
+	public void automaticChoiceSurvivesLoginRedirectBeforeFirstProbe() {
+		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
+		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
+		coordinator.onNavigationStarted(LOGIN);
+		coordinator.startAutomaticLogin(view);
+		coordinator.onNavigationStarted(LOGIN);
+		assertEquals(FairvoiceLoginCoordinator.Presentation.SIGNING_IN, events.get(events.size() - 1));
+		when(view.getUrl()).thenReturn(LOGIN);
+		coordinator.onPageReady(view, LOGIN);
+		callbacks.get(0).onReceiveValue("\"login\"");
+		assertTrue(scripts.get(1).contains("button.click()"));
+	}
+
+	@Test
 	public void manualChoiceLeavesServerLoginAndSsoUnderUserControl() {
 		when(view.getUrl()).thenReturn(LOGIN);
 		coordinator.onNavigationStarted(LOGIN);

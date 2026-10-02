@@ -69,6 +69,7 @@ final class FairvoiceLoginCoordinator {
 	private WebView codeFormView;
 	private boolean destroyed;
 	private boolean choosingLogin;
+	private boolean automaticLogin;
 	private boolean manualLogin;
 	private WebView loginView;
 	private boolean phoneSubmitted;
@@ -95,6 +96,7 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	private void fallback() {
+		automaticLogin = false;
 		state = State.MANUAL_FALLBACK;
 		if (smsRetriever != null) { smsRetriever.stop(); }
 		present(Presentation.FALLBACK);
@@ -121,9 +123,11 @@ final class FairvoiceLoginCoordinator {
 		codeFormView = null;
 		if (pageFor(url) == Page.CHT_LOGIN) {
 			loginView = null;
-			if (!manualLogin) {
+			if (!manualLogin && !automaticLogin) {
 				choosingLogin = true;
 				present(Presentation.CHOICE);
+			} else if (automaticLogin) {
+				present(Presentation.SIGNING_IN);
 			}
 		} else if (state != State.IDLE && state != State.COMPLETE && state != State.MANUAL_FALLBACK) {
 			present(state == State.AWAITING_SMS || state == State.CODE_ENTRY
@@ -162,6 +166,7 @@ final class FairvoiceLoginCoordinator {
 	void startAutomaticLogin(WebView view) {
 		if (destroyed || !choosingLogin || pageFor(currentUrl) != Page.CHT_LOGIN) { return; }
 		choosingLogin = false;
+		automaticLogin = true;
 		present(Presentation.PREPARING);
 		if (loginView != null) { onPageReady(view, currentUrl); }
 	}
@@ -365,6 +370,7 @@ final class FairvoiceLoginCoordinator {
 		}
 		if (page == Page.CHT_RETURN && "complete".equals(match)) {
 			state = State.COMPLETE;
+			automaticLogin = false;
 			manualLogin = false;
 			if (smsRetriever != null) { smsRetriever.stop(); }
 			actions.clear();
@@ -398,6 +404,7 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	void cancel() {
+		automaticLogin = false;
 		choosingLogin = false;
 		loginView = null;
 		if (smsRetriever != null) { smsRetriever.stop(); }
