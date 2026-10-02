@@ -21,3 +21,5 @@ fastlane/*
 .classpath
 .project
 .settings
+
+OTHER_PROJECTS/
