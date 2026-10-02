@@ -53,10 +53,41 @@ public class FairvoiceLoginCoordinatorTest {
 	private void navigate(String url, String result) {
 		when(view.getUrl()).thenReturn(url);
 		coordinator.onNavigationStarted(url);
+		if (LOGIN.equals(url)) { coordinator.startAutomaticLogin(view); }
 		coordinator.onPageReady(view, url);
 		if (result != null) {
 			callbacks.get(callbacks.size() - 1).onReceiveValue('"' + result + '"');
 		}
+	}
+
+	@Test
+	public void waitsForChoiceBeforeStartingSso() {
+		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
+		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
+		when(view.getUrl()).thenReturn(LOGIN);
+		coordinator.onNavigationStarted(LOGIN);
+		coordinator.onPageReady(view, LOGIN);
+		assertEquals(FairvoiceLoginCoordinator.Presentation.CHOICE, events.get(events.size() - 1));
+		assertTrue(scripts.isEmpty());
+		coordinator.startAutomaticLogin(view);
+		callbacks.get(0).onReceiveValue("\"login\"");
+		assertTrue(scripts.get(1).contains("button.click()"));
+		coordinator.startAutomaticLogin(view);
+		assertEquals(2, scripts.size());
+	}
+
+	@Test
+	public void manualChoiceLeavesServerLoginAndSsoUnderUserControl() {
+		when(view.getUrl()).thenReturn(LOGIN);
+		coordinator.onNavigationStarted(LOGIN);
+		coordinator.onPageReady(view, LOGIN);
+		coordinator.chooseManualLogin();
+		coordinator.onPageReady(view, LOGIN);
+		coordinator.startAutomaticLogin(view);
+		navigate(RAUTHY, null);
+		navigate(LOGIN, null);
+		assertTrue(scripts.isEmpty());
+		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
 	}
 
 	@Test
@@ -108,6 +139,7 @@ public class FairvoiceLoginCoordinatorTest {
 	public void rejectsLateCallbacksAndDisallowedOrigins() {
 		when(view.getUrl()).thenReturn(LOGIN);
 		coordinator.onNavigationStarted(LOGIN);
+		coordinator.startAutomaticLogin(view);
 		coordinator.onPageReady(view, LOGIN);
 		ValueCallback<String> late = callbacks.get(0);
 		navigate("https://evil.example/medic/login", null);

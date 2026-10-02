@@ -68,6 +68,22 @@ public class FairvoiceLoginOverlayTest {
 	}
 
 	@Test
+	public void choiceEmphasizesAutomaticAndWaitsWithoutTimeout() {
+		present(FairvoiceLoginCoordinator.Presentation.CHOICE);
+		View automatic = activity.findViewById(R.id.fairvoiceLoginAutomatic);
+		assertTrue(automatic.hasFocus());
+		assertEquals(View.GONE, activity.findViewById(R.id.fairvoiceLoginProgress).getVisibility());
+		assertEquals(View.VISIBLE, activity.findViewById(R.id.fairvoiceLoginChoices).getVisibility());
+		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5));
+		assertTrue(overlay.isVisible());
+		verify(coordinator, times(0)).cancel();
+		automatic.performClick();
+		verify(coordinator).startAutomaticLogin(webView);
+		activity.findViewById(R.id.fairvoiceLoginChoiceManual).performClick();
+		verify(coordinator).chooseManualLogin();
+	}
+
+	@Test
 	@Config(sdk = 23)
 	public void readyFormIsRevealedOnlyAfterRendering() {
 		assertFalse(overlay.isVisible());

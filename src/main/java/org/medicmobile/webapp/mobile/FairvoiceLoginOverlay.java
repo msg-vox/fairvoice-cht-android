@@ -31,6 +31,8 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 		this.coordinator = coordinator;
 		overlay = activity.findViewById(R.id.fairvoiceLoginOverlay);
 		status = activity.findViewById(R.id.fairvoiceLoginStatus);
+		activity.findViewById(R.id.fairvoiceLoginAutomatic).setOnClickListener(ignored -> coordinator.startAutomaticLogin(webView));
+		activity.findViewById(R.id.fairvoiceLoginChoiceManual).setOnClickListener(ignored -> coordinator.chooseManualLogin());
 		activity.findViewById(R.id.fairvoiceLoginManual).setOnClickListener(ignored -> continueManually());
 		timeout = () -> {
 			if (destroyed || !isVisible()) { return; }
@@ -45,6 +47,15 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 		if (destroyed || navigation != coordinator.getNavigationId() || attempt != coordinator.getAttemptId()) { return; }
 		long currentRevision = ++revision;
 		switch (presentation) {
+			case CHOICE:
+				show(R.string.fairvoice_login_choice);
+				handler.removeCallbacks(timeout);
+				timeoutPending = false;
+				activity.findViewById(R.id.fairvoiceLoginProgress).setVisibility(View.GONE);
+				activity.findViewById(R.id.fairvoiceLoginManual).setVisibility(View.GONE);
+				activity.findViewById(R.id.fairvoiceLoginChoices).setVisibility(View.VISIBLE);
+				activity.findViewById(R.id.fairvoiceLoginAutomatic).requestFocus();
+				break;
 			case PREPARING:
 				show(R.string.fairvoice_login_preparing);
 				break;
@@ -66,6 +77,9 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 	}
 
 	private void show(int message) {
+		activity.findViewById(R.id.fairvoiceLoginProgress).setVisibility(View.VISIBLE);
+		activity.findViewById(R.id.fairvoiceLoginManual).setVisibility(View.VISIBLE);
+		activity.findViewById(R.id.fairvoiceLoginChoices).setVisibility(View.GONE);
 		if (!isVisible()) {
 			previousAccessibility = webView.getImportantForAccessibility();
 			webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);

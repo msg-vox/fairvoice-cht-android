@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+	<string name="fairvoice_login_choice">Choose how to log in</string>
+	<string name="fairvoice_login_automatic">Automatic Login</string>
+	<string name="fairvoice_login_choice_manual">Manual login</string>
 	<string name="fairvoice_login_preparing">Preparing sign-in…</string>
 	<string name="fairvoice_login_requesting_code">Requesting your code…</string>
 	<string name="fairvoice_login_signing_in">Signing you in…</string>

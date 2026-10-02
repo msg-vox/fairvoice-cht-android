@@ -16,6 +16,7 @@
 	<!-- The opaque background intentionally covers the live WebView beneath it. -->
 
 	<ProgressBar
+		android:id="@+id/fairvoiceLoginProgress"
 		android:layout_width="48dp"
 		android:layout_height="48dp"
 		android:importantForAccessibility="no"
@@ -29,6 +30,35 @@
 		android:accessibilityLiveRegion="polite"
 		android:gravity="center"
 		android:textAppearance="?android:attr/textAppearanceMedium" />
+
+	<LinearLayout
+		android:id="@+id/fairvoiceLoginChoices"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:gravity="center"
+		android:orientation="vertical"
+		android:visibility="gone">
+		<Button
+			android:id="@+id/fairvoiceLoginAutomatic"
+			android:layout_width="match_parent"
+			android:layout_height="64dp"
+			android:layout_marginTop="24dp"
+			android:backgroundTint="?android:attr/colorAccent"
+			android:textColor="@android:color/white"
+			android:textSize="20sp"
+			android:text="@string/fairvoice_login_automatic"
+			android:textAllCaps="false" />
+		<Button
+			android:id="@+id/fairvoiceLoginChoiceManual"
+			style="?android:attr/borderlessButtonStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="12dp"
+			android:minHeight="48dp"
+			android:textSize="14sp"
+			android:text="@string/fairvoice_login_choice_manual"
+			android:textAllCaps="false" />
+	</LinearLayout>
 
 	<Button
 		android:id="@+id/fairvoiceLoginManual"

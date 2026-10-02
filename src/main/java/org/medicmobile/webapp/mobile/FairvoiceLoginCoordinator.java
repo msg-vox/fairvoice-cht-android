@@ -22,7 +22,7 @@ final class FairvoiceLoginCoordinator {
 		CODE_ENTRY, COMPLETE, MANUAL_FALLBACK }
 
 	/** UI intent is separate from authentication state: forms can be submitting. */
-	enum Presentation { HIDDEN, PREPARING, REQUESTING_CODE, PHONE_READY, CODE_READY, SIGNING_IN, COMPLETE, FALLBACK }
+	enum Presentation { CHOICE, HIDDEN, PREPARING, REQUESTING_CODE, PHONE_READY, CODE_READY, SIGNING_IN, COMPLETE, FALLBACK }
 	interface PresentationListener {
 		void onPresentationChanged(Presentation presentation, long navigation, long attempt);
 	}
@@ -68,6 +68,9 @@ final class FairvoiceLoginCoordinator {
 	private String currentUrl;
 	private WebView codeFormView;
 	private boolean destroyed;
+	private boolean choosingLogin;
+	private boolean manualLogin;
+	private WebView loginView;
 	private boolean phoneSubmitted;
 	private boolean codeSubmitted;
 	private Presentation presentation = Presentation.HIDDEN;
@@ -117,7 +120,11 @@ final class FairvoiceLoginCoordinator {
 		codeFormNavigationId = -1;
 		codeFormView = null;
 		if (pageFor(url) == Page.CHT_LOGIN) {
-			present(Presentation.PREPARING);
+			loginView = null;
+			if (!manualLogin) {
+				choosingLogin = true;
+				present(Presentation.CHOICE);
+			}
 		} else if (state != State.IDLE && state != State.COMPLETE && state != State.MANUAL_FALLBACK) {
 			present(state == State.AWAITING_SMS || state == State.CODE_ENTRY
 				? Presentation.SIGNING_IN : state == State.PHONE_ENTRY
@@ -133,6 +140,11 @@ final class FairvoiceLoginCoordinator {
 		if (destroyed || currentUrl == null || (!currentUrl.equals(url)
 			&& !isSameReturnDocument(currentUrl, url))) { return; }
 		Page page = pageFor(url);
+		if (manualLogin && page != Page.CHT_RETURN) { return; }
+		if (page == Page.CHT_LOGIN && choosingLogin) {
+			loginView = view;
+			return;
+		}
 		if (page == Page.CHT_CALLBACK) { return; }
 		if (page == Page.OTHER || (state == State.IDLE && page != Page.CHT_LOGIN)) {
 			if (presentation != Presentation.HIDDEN && state != State.COMPLETE && state != State.MANUAL_FALLBACK) {
@@ -145,6 +157,21 @@ final class FairvoiceLoginCoordinator {
 			return;
 		}
 		probe(view, url, page, navigationId, attemptId, 0);
+	}
+
+	void startAutomaticLogin(WebView view) {
+		if (destroyed || !choosingLogin || pageFor(currentUrl) != Page.CHT_LOGIN) { return; }
+		choosingLogin = false;
+		present(Presentation.PREPARING);
+		if (loginView != null) { onPageReady(view, currentUrl); }
+	}
+
+	void chooseManualLogin() {
+		if (destroyed || !choosingLogin) { return; }
+		manualLogin = true;
+		choosingLogin = false;
+		loginView = null;
+		cancel();
 	}
 
 	private void probe(WebView view, String url, Page page, long navigation, long attempt, int count) {
@@ -338,6 +365,7 @@ final class FairvoiceLoginCoordinator {
 		}
 		if (page == Page.CHT_RETURN && "complete".equals(match)) {
 			state = State.COMPLETE;
+			manualLogin = false;
 			if (smsRetriever != null) { smsRetriever.stop(); }
 			actions.clear();
 			return true;
@@ -370,6 +398,8 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	void cancel() {
+		choosingLogin = false;
+		loginView = null;
 		if (smsRetriever != null) { smsRetriever.stop(); }
 		if (phoneFormListener != null) { phoneFormListener.onPhoneFormLeft(); }
 		navigationId++;
