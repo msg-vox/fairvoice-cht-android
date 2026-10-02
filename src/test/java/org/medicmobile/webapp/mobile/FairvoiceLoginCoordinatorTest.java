@@ -61,6 +61,58 @@ public class FairvoiceLoginCoordinatorTest {
 	}
 
 	@Test
+	public void resetFromCodeStopsRetrievalAndInvalidatesPendingWork() {
+		FairvoiceSmsRetriever retriever = mock(FairvoiceSmsRetriever.class);
+		coordinator.setSmsRetriever(retriever);
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		navigate(CODE, null);
+		ValueCallback<String> late = callbacks.get(callbacks.size() - 1);
+		long attempt = coordinator.getAttemptId();
+		clearInvocations(retriever);
+		coordinator.resetLogin(view);
+		verify(retriever).stop();
+		verify(view).stopLoading();
+		verify(view).loadUrl(LOGIN);
+		assertTrue(coordinator.getAttemptId() > attempt);
+		late.onReceiveValue("\"code\"");
+		assertEquals(FairvoiceLoginCoordinator.State.IDLE, coordinator.getState());
+		assertTrue(coordinator.isResetAvailable());
+		when(view.getUrl()).thenReturn(LOGIN);
+		coordinator.onPageReady(view, LOGIN);
+		int before = scripts.size();
+		coordinator.startAutomaticLogin(view);
+		assertEquals(before + 1, scripts.size());
+	}
+
+	@Test
+	public void resetAllowsChangingManualChoiceToAutomaticLogin() {
+		coordinator.onNavigationStarted(LOGIN);
+		coordinator.chooseManualLogin();
+		coordinator.onNavigationStarted(CODE);
+		assertTrue(coordinator.isResetAvailable());
+		coordinator.resetLogin(view);
+		when(view.getUrl()).thenReturn(LOGIN);
+		coordinator.onPageReady(view, LOGIN);
+		coordinator.startAutomaticLogin(view);
+		assertEquals(1, scripts.size());
+		callbacks.get(0).onReceiveValue("\"login\"");
+		assertEquals(FairvoiceLoginCoordinator.State.CHT_LOGIN, coordinator.getState());
+	}
+
+	@Test
+	public void resetIsUnavailableOutsideLoginAndAfterCompletion() {
+		coordinator.onNavigationStarted(RETURN);
+		assertFalse(coordinator.isResetAvailable());
+		navigate(LOGIN, "login");
+		navigate(RETURN, "complete");
+		assertFalse(coordinator.isResetAvailable());
+		coordinator.resetLogin(view);
+		verify(view, times(0)).loadUrl(anyString());
+	}
+
+	@Test
 	public void waitsForChoiceBeforeStartingSso() {
 		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
 		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));

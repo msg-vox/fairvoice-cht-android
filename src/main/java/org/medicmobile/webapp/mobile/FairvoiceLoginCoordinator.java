@@ -68,6 +68,7 @@ final class FairvoiceLoginCoordinator {
 	private String currentUrl;
 	private WebView codeFormView;
 	private boolean destroyed;
+	private boolean resetAvailable;
 	private boolean choosingLogin;
 	private boolean automaticLogin;
 	private boolean manualLogin;
@@ -102,6 +103,8 @@ final class FairvoiceLoginCoordinator {
 		present(Presentation.FALLBACK);
 	}
 
+	boolean isResetAvailable() { return resetAvailable; }
+
 	State getState() { return state; }
 	long getNavigationId() { return navigationId; }
 	long getAttemptId() { return attemptId; }
@@ -117,6 +120,8 @@ final class FairvoiceLoginCoordinator {
 		if (phoneFormListener != null) { phoneFormListener.onPhoneFormLeft(); }
 		navigationId++;
 		currentUrl = url;
+		Page page = pageFor(url);
+		resetAvailable = page != Page.OTHER && (page != Page.CHT_RETURN || resetAvailable);
 		actions.clear();
 		phoneFormNavigationId = -1;
 		codeFormNavigationId = -1;
@@ -128,11 +133,17 @@ final class FairvoiceLoginCoordinator {
 				present(Presentation.CHOICE);
 			} else if (automaticLogin) {
 				present(Presentation.SIGNING_IN);
+			} else {
+				present(Presentation.FALLBACK);
 			}
+		} else if (manualLogin || state == State.MANUAL_FALLBACK) {
+			present(Presentation.FALLBACK);
 		} else if (state != State.IDLE && state != State.COMPLETE && state != State.MANUAL_FALLBACK) {
 			present(state == State.AWAITING_SMS || state == State.CODE_ENTRY
 				? Presentation.SIGNING_IN : state == State.PHONE_ENTRY
 				? Presentation.REQUESTING_CODE : Presentation.PREPARING);
+		} else {
+			present(Presentation.HIDDEN);
 		}
 	}
 
@@ -371,6 +382,7 @@ final class FairvoiceLoginCoordinator {
 		}
 		if (page == Page.CHT_RETURN && "complete".equals(match)) {
 			state = State.COMPLETE;
+			resetAvailable = false;
 			automaticLogin = false;
 			manualLogin = false;
 			if (smsRetriever != null) { smsRetriever.stop(); }
@@ -420,6 +432,20 @@ final class FairvoiceLoginCoordinator {
 		codeSubmitted = false;
 		state = State.MANUAL_FALLBACK;
 		present(Presentation.FALLBACK);
+	}
+
+	/** Abandon pending work and return to the manual/automatic choice. */
+	void resetLogin(WebView view) {
+		if (destroyed || !resetAvailable) { return; }
+		cancel();
+		attemptId++;
+		manualLogin = false;
+		state = State.IDLE;
+		lastLoginNavigationId = -1;
+		view.stopLoading();
+		String url = "https://cht-staging.fairvoice.net/medic/login";
+		onNavigationStarted(url);
+		view.loadUrl(url);
 	}
 
 	void destroy() {

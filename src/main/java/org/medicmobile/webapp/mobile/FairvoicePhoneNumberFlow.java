@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.IntentSender;
 import android.os.Build;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.Button;
@@ -152,6 +153,15 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 		TextView help = new TextView(activity);
 		help.setText(R.string.fairvoice_phone_help);
 		content.addView(help);
+		Button reset = new Button(activity, null, android.R.attr.borderlessButtonStyle);
+		reset.setText(R.string.fairvoice_login_reset);
+		reset.setTextSize(14);
+		reset.setAllCaps(false);
+		LinearLayout.LayoutParams resetLayout = new LinearLayout.LayoutParams(
+			LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+		resetLayout.gravity = Gravity.END;
+		content.addView(reset, resetLayout);
+		reset.setOnClickListener(ignored -> coordinator.resetLogin(view));
 		dialog = new AlertDialog.Builder(activity)
 			.setTitle(proposed == null ? R.string.fairvoice_phone_enter_title : R.string.fairvoice_phone_confirm_title)
 			.setView(content)

@@ -16,6 +16,7 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 	private final Activity activity;
 	private final WebView webView;
 	private final View overlay;
+	private final View reset;
 	private final TextView status;
 	private final FairvoiceLoginCoordinator coordinator;
 	private final Handler handler = new Handler(Looper.getMainLooper());
@@ -30,6 +31,8 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 		this.webView = webView;
 		this.coordinator = coordinator;
 		overlay = activity.findViewById(R.id.fairvoiceLoginOverlay);
+		reset = activity.findViewById(R.id.fairvoiceLoginReset);
+		reset.setOnClickListener(ignored -> coordinator.resetLogin(webView));
 		status = activity.findViewById(R.id.fairvoiceLoginStatus);
 		activity.findViewById(R.id.fairvoiceLoginAutomatic).setOnClickListener(ignored -> coordinator.startAutomaticLogin(webView));
 		activity.findViewById(R.id.fairvoiceLoginChoiceManual).setOnClickListener(ignored -> coordinator.chooseManualLogin());
@@ -45,6 +48,7 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 	@Override public void onPresentationChanged(FairvoiceLoginCoordinator.Presentation presentation,
 		long navigation, long attempt) {
 		if (destroyed || navigation != coordinator.getNavigationId() || attempt != coordinator.getAttemptId()) { return; }
+		reset.setVisibility(coordinator.isResetAvailable() ? View.VISIBLE : View.GONE);
 		long currentRevision = ++revision;
 		switch (presentation) {
 			case CHOICE:
@@ -128,6 +132,7 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 		destroyed = true;
 		revision++;
 		coordinator.setPresentationListener(null);
+		reset.setVisibility(View.GONE);
 		hide();
 	}
 }

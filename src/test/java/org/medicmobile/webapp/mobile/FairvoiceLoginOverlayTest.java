@@ -9,6 +9,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
@@ -65,6 +66,25 @@ public class FairvoiceLoginOverlayTest {
 
 	private void present(FairvoiceLoginCoordinator.Presentation presentation) {
 		overlay.onPresentationChanged(presentation, 0, 0);
+	}
+
+	@Test
+	public void resetRemainsAvailableOnFormsAndFallbackButHidesAfterLogin() {
+		when(coordinator.isResetAvailable()).thenReturn(true);
+		View reset = activity.findViewById(R.id.fairvoiceLoginReset);
+		present(FairvoiceLoginCoordinator.Presentation.CHOICE);
+		assertEquals(View.VISIBLE, reset.getVisibility());
+		present(FairvoiceLoginCoordinator.Presentation.PREPARING);
+		present(FairvoiceLoginCoordinator.Presentation.CODE_READY);
+		visualCallbacks.get(0).onComplete(0);
+		assertEquals(View.VISIBLE, reset.getVisibility());
+		present(FairvoiceLoginCoordinator.Presentation.FALLBACK);
+		assertEquals(View.VISIBLE, reset.getVisibility());
+		reset.performClick();
+		verify(coordinator).resetLogin(webView);
+		when(coordinator.isResetAvailable()).thenReturn(false);
+		present(FairvoiceLoginCoordinator.Presentation.COMPLETE);
+		assertEquals(View.GONE, reset.getVisibility());
 	}
 
 	@Test
