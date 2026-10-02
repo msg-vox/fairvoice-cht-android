@@ -27,7 +27,7 @@ final class FairvoiceLoginCoordinator {
 		void onPresentationChanged(Presentation presentation, long navigation, long attempt);
 	}
 
-	private enum Page { CHT_LOGIN, CHT_RETURN, CHT_CALLBACK, RAUTHY, SMS, OTHER }
+	private enum Page { CHT_LOGIN, CHT_RETURN, CHT_CALLBACK, PROVIDER_CALLBACK, RAUTHY, SMS, OTHER }
 
 	private static final int MAX_PROBES = 20;
 	private static final long PROBE_INTERVAL_MS = 250;
@@ -149,7 +149,8 @@ final class FairvoiceLoginCoordinator {
 			loginView = view;
 			return;
 		}
-		if (page == Page.CHT_CALLBACK) { return; }
+		// Provider callbacks render briefly while their scripts redirect back to CHT.
+		if (page == Page.CHT_CALLBACK || page == Page.PROVIDER_CALLBACK) { return; }
 		if (page == Page.OTHER || (state == State.IDLE && page != Page.CHT_LOGIN)) {
 			if (presentation != Presentation.HIDDEN && state != State.COMPLETE && state != State.MANUAL_FALLBACK) {
 				fallback();
@@ -436,9 +437,9 @@ final class FairvoiceLoginCoordinator {
 			if ("/medic/login".equals(path)) { return Page.CHT_LOGIN; }
 			if ("/".equals(path)) { return Page.CHT_RETURN; }
 			if ("/medic/login/oidc".equals(path)) { return Page.CHT_CALLBACK; }
-		} else if ("auth.fairvoice.net".equals(uri.getHost())
-			&& "/auth/v1/oidc/authorize".equals(path)) {
-			return Page.RAUTHY;
+		} else if ("auth.fairvoice.net".equals(uri.getHost())) {
+			if ("/auth/v1/oidc/authorize".equals(path)) { return Page.RAUTHY; }
+			if ("/auth/v1/providers/callback".equals(path)) { return Page.PROVIDER_CALLBACK; }
 		} else if ("sms-idp.fairvoice.net".equals(uri.getHost())
 			&& ("/sms-idp/authorize".equals(path) || "/sms-idp/login/start".equals(path)
 				|| "/sms-idp/login/verify".equals(path))) {

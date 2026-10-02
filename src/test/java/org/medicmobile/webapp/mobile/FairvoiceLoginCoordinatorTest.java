@@ -103,6 +103,38 @@ public class FairvoiceLoginCoordinatorTest {
 	}
 
 	@Test
+	public void logoutAndSmsProviderCallbackKeepAutomaticSelection() {
+		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
+		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(RETURN, "complete");
+		// Logout, then explicitly select automatic login for the second attempt.
+		when(view.getUrl()).thenReturn(LOGIN);
+		coordinator.onNavigationStarted(LOGIN);
+		coordinator.onPageReady(view, LOGIN);
+		coordinator.startAutomaticLogin(view);
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"login\"");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		navigate(CODE, "code");
+		int count = scripts.size();
+		navigate("https://auth.fairvoice.net/auth/v1/providers/callback", null);
+		assertEquals(count, scripts.size());
+		assertEquals(FairvoiceLoginCoordinator.State.AWAITING_SMS, coordinator.getState());
+		// CHT may return its login form once before the provider session completes.
+		when(view.getUrl()).thenReturn(LOGIN);
+		coordinator.onNavigationStarted(LOGIN);
+		coordinator.onPageReady(view, LOGIN);
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"login\"");
+		assertTrue(scripts.get(scripts.size() - 1).contains("button.click()"));
+		navigate(RETURN, "complete");
+		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.Presentation.COMPLETE, events.get(events.size() - 1));
+		assertEquals(2, events.stream().filter(event -> event == FairvoiceLoginCoordinator.Presentation.CHOICE).count());
+	}
+
+	@Test
 	public void automaticChoiceSurvivesLoginRedirectBeforeFirstProbe() {
 		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
 		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
