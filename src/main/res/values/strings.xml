@@ -2,6 +2,8 @@
 <resources>
 	<string name="fairvoice_login_reset">Reset login</string>
 	<string name="fairvoice_login_choice">Choose how to log in</string>
+	<string name="fairvoice_login_country">Network country: %1$s (%2$s)</string>
+	<string name="fairvoice_login_country_unavailable">Network country: unavailable</string>
 	<string name="fairvoice_login_automatic">Automatic Login</string>
 	<string name="fairvoice_login_choice_manual">Manual login</string>
 	<string name="fairvoice_login_preparing">Preparing sign-in…</string>

@@ -13,6 +13,9 @@ import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.telephony.TelephonyManager;
 import android.os.Looper;
 import android.view.View;
 import android.webkit.WebView;
@@ -102,6 +105,29 @@ public class FairvoiceLoginOverlayTest {
 		when(coordinator.isResetAvailable()).thenReturn(false);
 		present(FairvoiceLoginCoordinator.Presentation.COMPLETE);
 		assertEquals(View.GONE, reset.getVisibility());
+	}
+
+	@Test
+	public void choiceShowsNetworkCountryAndRefreshesWhenShownAgain() {
+		shadowOf(activity.getPackageManager()).setSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS, true);
+		TelephonyManager telephony = (TelephonyManager) activity.getSystemService(Context.TELEPHONY_SERVICE);
+		shadowOf(telephony).setSimCountryIso("gb");
+		shadowOf(telephony).setNetworkCountryIso("fr");
+		present(FairvoiceLoginCoordinator.Presentation.CHOICE);
+		TextView country = activity.findViewById(R.id.fairvoiceLoginCountry);
+		assertEquals(activity.getString(R.string.fairvoice_login_country,
+			new java.util.Locale("", "FR").getDisplayCountry(), "FR"), country.getText().toString());
+		shadowOf(telephony).setNetworkCountryIso("");
+		present(FairvoiceLoginCoordinator.Presentation.CHOICE);
+		assertEquals(activity.getString(R.string.fairvoice_login_country_unavailable), country.getText().toString());
+	}
+
+	@Test
+	public void choiceShowsUnavailableWithoutTelephony() {
+		shadowOf(activity.getPackageManager()).setSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS, false);
+		present(FairvoiceLoginCoordinator.Presentation.CHOICE);
+		TextView country = activity.findViewById(R.id.fairvoiceLoginCountry);
+		assertEquals(activity.getString(R.string.fairvoice_login_country_unavailable), country.getText().toString());
 	}
 
 	@Test
