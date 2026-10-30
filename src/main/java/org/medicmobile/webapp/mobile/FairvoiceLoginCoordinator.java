@@ -74,7 +74,11 @@ final class FairvoiceLoginCoordinator {
 			"if(!b.getClientRects().length||getComputedStyle(b).visibility!='visible'||getComputedStyle(b).opacity=='0'){hidden++;continue;}" +
 			"matches.push(b);}" +
 			"if(matches.length!=1)return " + (click ? "'missing'" :
-				"'missing:buttons='+buttons.length+',exact='+exact+',disabled='+disabled+',hidden='+hidden+',eligible='+matches.length") + ";" +
+				"'missing:buttons='+buttons.length+',exact='+exact+',disabled='+disabled+',hidden='+hidden+',eligible='+matches.length" +
+				"+',allButtons='+document.querySelectorAll('button').length+',frames='+document.querySelectorAll('iframe').length" +
+				"+',scripts='+document.scripts.length+',bodyChildren='+(document.body?document.body.children.length:0)" +
+				"+',providerTemplate='+(document.getElementById('tpl_auth_providers')?1:0)" +
+				"+',ready='+(document.readyState=='complete'?'complete':document.readyState=='interactive'?'interactive':'loading')") + ";" +
 			(click ? "matches[0].click();return 'clicked'})()" : "return 'rauthy'})()");
 	}
 
@@ -289,7 +293,8 @@ final class FairvoiceLoginCoordinator {
 			if (count + 1 < MAX_PROBES) {
 				view.postDelayed(() -> probe(view, url, page, navigation, attempt, count + 1), PROBE_INTERVAL_MS);
 			} else if (state != State.COMPLETE) {
-				String diagnostic = match.matches("missing:buttons=[0-9]+,exact=[0-9]+,disabled=[0-9]+,hidden=[0-9]+,eligible=[0-9]+")
+				String diagnostic = match.matches("missing:buttons=[0-9]+,exact=[0-9]+,disabled=[0-9]+,hidden=[0-9]+,eligible=[0-9]+"
+					+ ",allButtons=[0-9]+,frames=[0-9]+,scripts=[0-9]+,bodyChildren=[0-9]+,providerTemplate=[01],ready=(complete|interactive|loading)")
 					|| match.matches("login|complete|phone|code|error|rauthy") ? match : "unrecognized";
 				log(this, "Fairvoice login: expected page element unavailable; page=%s state=%s backend=%s result=%s",
 					page, state, backend.id, diagnostic);

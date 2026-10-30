@@ -112,7 +112,8 @@ public class LoginProviderScriptTest {
 		assertEquals("\"rauthy\"", evaluate(coordinator.providerScript(false)));
 		page(button("Login: Fairvoice SMS", "") + button(name, "disabled")
 			+ button(name, "style='display:none'"));
-		assertEquals("\"missing:buttons=3,exact=2,disabled=1,hidden=1,eligible=0\"",
+		assertEquals("\"missing:buttons=3,exact=2,disabled=1,hidden=1,eligible=0," +
+			"allButtons=3,frames=0,scripts=0,bodyChildren=3,providerTemplate=0,ready=complete\"",
 			evaluate(coordinator.providerScript(false)));
 	}
 }
