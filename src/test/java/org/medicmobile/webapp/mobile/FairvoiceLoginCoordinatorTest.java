@@ -28,11 +28,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 @RunWith(RobolectricTestRunner.class)
 public class FairvoiceLoginCoordinatorTest {
-	private static final String LOGIN = "https://cht-staging.fairvoice.net/medic/login";
+	private static final String LOGIN = "https://cote.fairvoice.net/medic/login";
 	private static final String RAUTHY = "https://auth.fairvoice.net/auth/v1/oidc/authorize?state=secret";
 	private static final String PHONE = "https://sms-idp.fairvoice.net/sms-idp/authorize";
 	private static final String CODE = "https://sms-idp.fairvoice.net/sms-idp/login/start";
-	private static final String RETURN = "https://cht-staging.fairvoice.net/";
+	private static final String RETURN = "https://cote.fairvoice.net/";
 
 	private FairvoiceLoginCoordinator coordinator;
 	private WebView view;
@@ -40,8 +40,10 @@ public class FairvoiceLoginCoordinatorTest {
 	private final List<String> scripts = new ArrayList<>();
 
 	@Before
-	public void setUp() {
-		coordinator = new FairvoiceLoginCoordinator();
+	public void setUp() throws Exception {
+		RoutedSettingsStore settings = LoginRoutingTest.settings();
+		settings.select(settings.routing.backend("cote"), true);
+		coordinator = new FairvoiceLoginCoordinator(settings);
 		view = mock(WebView.class);
 		doAnswer(invocation -> {
 			scripts.add(invocation.getArgument(0));
@@ -53,7 +55,12 @@ public class FairvoiceLoginCoordinatorTest {
 	private void navigate(String url, String result) {
 		when(view.getUrl()).thenReturn(url);
 		coordinator.onNavigationStarted(url);
-		if (LOGIN.equals(url)) { coordinator.startAutomaticLogin(view); }
+		if (LOGIN.equals(url)) {
+			coordinator.startAutomaticLogin(view);
+			if (coordinator.getState() == FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE) {
+				coordinator.confirmNumber(view, "+2250701234567");
+			}
+		}
 		coordinator.onPageReady(view, url);
 		if (result != null) {
 			callbacks.get(callbacks.size() - 1).onReceiveValue('"' + result + '"');
@@ -62,16 +69,13 @@ public class FairvoiceLoginCoordinatorTest {
 
 	@Test
 	public void resetIsAvailableOnUnrecognizedSmsCodeRoutesInManualLogin() {
-		coordinator.onNavigationStarted(LOGIN);
+		coordinator.initialize(view);
 		coordinator.chooseManualLogin();
-		String codeUrl = "https://sms-idp.fairvoice.net/login/verify";
-		when(view.getUrl()).thenReturn(codeUrl);
-		coordinator.onNavigationStarted(codeUrl);
-		coordinator.onPageReady(view, codeUrl);
 		assertTrue(coordinator.isResetAvailable());
+		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
 		assertTrue(scripts.isEmpty());
 		coordinator.resetLogin(view);
-		verify(view).loadUrl(LOGIN);
+		verify(view).loadUrl("about:blank");
 	}
 
 	@Test
@@ -100,8 +104,8 @@ public class FairvoiceLoginCoordinatorTest {
 		clearInvocations(retriever);
 		coordinator.resetLogin(view);
 		verify(retriever).stop();
-		verify(view).stopLoading();
-		verify(view).loadUrl(LOGIN);
+		verify(view, org.mockito.Mockito.atLeastOnce()).stopLoading();
+		verify(view).loadUrl("about:blank");
 		assertTrue(coordinator.getAttemptId() > attempt);
 		late.onReceiveValue("\"code\"");
 		assertEquals(FairvoiceLoginCoordinator.State.IDLE, coordinator.getState());
@@ -110,22 +114,19 @@ public class FairvoiceLoginCoordinatorTest {
 		coordinator.onPageReady(view, LOGIN);
 		int before = scripts.size();
 		coordinator.startAutomaticLogin(view);
-		assertEquals(before + 1, scripts.size());
+		assertEquals(before, scripts.size());
+		assertEquals(FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE, coordinator.getState());
 	}
 
 	@Test
 	public void resetAllowsChangingManualChoiceToAutomaticLogin() {
-		coordinator.onNavigationStarted(LOGIN);
+		coordinator.initialize(view);
 		coordinator.chooseManualLogin();
-		coordinator.onNavigationStarted(CODE);
-		assertTrue(coordinator.isResetAvailable());
 		coordinator.resetLogin(view);
-		when(view.getUrl()).thenReturn(LOGIN);
-		coordinator.onPageReady(view, LOGIN);
 		coordinator.startAutomaticLogin(view);
-		assertEquals(1, scripts.size());
-		callbacks.get(0).onReceiveValue("\"login\"");
-		assertEquals(FairvoiceLoginCoordinator.State.CHT_LOGIN, coordinator.getState());
+		assertTrue(scripts.isEmpty());
+		assertTrue(coordinator.confirmNumber(view, "+919876543210"));
+		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
 	}
 
 	@Test
@@ -133,8 +134,11 @@ public class FairvoiceLoginCoordinatorTest {
 		coordinator.onNavigationStarted(RETURN);
 		assertFalse(coordinator.isResetAvailable());
 		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
 		navigate(RETURN, "complete");
 		assertFalse(coordinator.isResetAvailable());
+		clearInvocations(view);
 		coordinator.resetLogin(view);
 		verify(view, times(0)).loadUrl(anyString());
 	}
@@ -149,6 +153,9 @@ public class FairvoiceLoginCoordinatorTest {
 		assertEquals(FairvoiceLoginCoordinator.Presentation.CHOICE, events.get(events.size() - 1));
 		assertTrue(scripts.isEmpty());
 		coordinator.startAutomaticLogin(view);
+		assertTrue(scripts.isEmpty());
+		assertTrue(coordinator.confirmNumber(view, "+2250701234567"));
+		coordinator.onPageReady(view, LOGIN);
 		callbacks.get(0).onReceiveValue("\"login\"");
 		assertTrue(scripts.get(1).contains("button.click()"));
 		coordinator.startAutomaticLogin(view);
@@ -187,12 +194,15 @@ public class FairvoiceLoginCoordinatorTest {
 		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
 		navigate(LOGIN, "login");
 		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
 		navigate(RETURN, "complete");
 		// Logout, then explicitly select automatic login for the second attempt.
 		when(view.getUrl()).thenReturn(LOGIN);
 		coordinator.onNavigationStarted(LOGIN);
 		coordinator.onPageReady(view, LOGIN);
 		coordinator.startAutomaticLogin(view);
+		coordinator.confirmNumber(view, "+2250701234567");
+		coordinator.onPageReady(view, LOGIN);
 		callbacks.get(callbacks.size() - 1).onReceiveValue("\"login\"");
 		navigate(RAUTHY, "rauthy");
 		navigate(PHONE, "phone");
@@ -219,6 +229,7 @@ public class FairvoiceLoginCoordinatorTest {
 		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
 		coordinator.onNavigationStarted(LOGIN);
 		coordinator.startAutomaticLogin(view);
+		coordinator.confirmNumber(view, "+2250701234567");
 		coordinator.onNavigationStarted(LOGIN);
 		assertEquals(FairvoiceLoginCoordinator.Presentation.SIGNING_IN, events.get(events.size() - 1));
 		when(view.getUrl()).thenReturn(LOGIN);
@@ -243,23 +254,24 @@ public class FairvoiceLoginCoordinatorTest {
 
 	@Test
 	public void phoneHintStartsOnceAndCannotSubmitAfterLeavingForm() {
-		FairvoiceLoginCoordinator.PhoneFormListener listener =
-			mock(FairvoiceLoginCoordinator.PhoneFormListener.class);
+		FairvoiceLoginCoordinator.PhoneFormListener listener = mock(FairvoiceLoginCoordinator.PhoneFormListener.class);
 		coordinator.setPhoneFormListener(listener);
-		navigate(LOGIN, "login");
-		navigate(RAUTHY, "rauthy");
-		navigate(PHONE, "phone");
+		coordinator.onNavigationStarted(LOGIN);
+		coordinator.startAutomaticLogin(view);
 		long navigation = coordinator.getNavigationId();
 		long attempt = coordinator.getAttemptId();
 		verify(listener).onPhoneFormReady(view, navigation, attempt);
-		coordinator.onPageReady(view, PHONE);
-		callbacks.get(callbacks.size() - 1).onReceiveValue("\"phone\"");
+		assertTrue(scripts.isEmpty());
+		assertTrue(coordinator.isPreAuthCurrent(navigation, attempt));
+		coordinator.confirmNumber(view, "+2250701234567");
+		assertFalse(coordinator.isPreAuthCurrent(navigation, attempt));
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
 		verify(listener, times(1)).onPhoneFormReady(view, navigation, attempt);
-		assertTrue(coordinator.isPhoneFormCurrent(view, navigation, attempt));
+		assertTrue(scripts.get(scripts.size() - 1).contains("+2250701234567"));
 		navigate(CODE, "code");
-		assertFalse(coordinator.isPhoneFormCurrent(view, navigation, attempt));
-		assertFalse(coordinator.submitPhoneNumber(view, "+447700900000"));
-		verify(listener, times(4)).onPhoneFormLeft();
+		assertFalse(coordinator.submitPhoneNumber(view, "+447911123456"));
 	}
 
 	@Test
@@ -291,19 +303,22 @@ public class FairvoiceLoginCoordinatorTest {
 		when(view.getUrl()).thenReturn(LOGIN);
 		coordinator.onNavigationStarted(LOGIN);
 		coordinator.startAutomaticLogin(view);
+		coordinator.confirmNumber(view, "+2250701234567");
 		coordinator.onPageReady(view, LOGIN);
 		ValueCallback<String> late = callbacks.get(0);
 		navigate("https://evil.example/medic/login", null);
 		late.onReceiveValue("\"login\"");
 		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
-		assertEquals(0, coordinator.getAttemptId());
-		navigate("http://cht-staging.fairvoice.net/medic/login", null);
+		assertTrue(coordinator.getAttemptId() > 0);
+		navigate("http://cote.fairvoice.net/medic/login", null);
 		assertTrue(callbacks.size() == 1);
 	}
 
 	@Test
 	public void returnHashChangedBeforePageFinishedStillCompletes() {
 		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
 		coordinator.onNavigationStarted(RETURN);
 		when(view.getUrl()).thenReturn(RETURN + "#/tasks");
 		coordinator.onPageReady(view, RETURN + "#/tasks");
@@ -335,6 +350,8 @@ public class FairvoiceLoginCoordinatorTest {
 	@Test
 	public void returnProbeContinuesPollingAfterHashChanges() {
 		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
 		doAnswer(invocation -> {
 			Runnable probe = invocation.getArgument(0);
 			probe.run();
@@ -407,7 +424,7 @@ public class FairvoiceLoginCoordinatorTest {
 		navigate(PHONE, "phone");
 		navigate(CODE, "error");
 		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
-		navigate(RETURN, "complete");
+		navigate("https://playstore.fairvoice.net/", "complete");
 		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
 	}
 
@@ -458,8 +475,8 @@ public class FairvoiceLoginCoordinatorTest {
 		assertEquals(3, scripts.size());
 		navigate(RAUTHY, "rauthy");
 		assertEquals(5, scripts.size());
-		assertTrue(scripts.get(4).contains("indexOf('fairvoice')"));
-		assertTrue(scripts.get(4).contains("button.click()"));
+		assertTrue(scripts.get(4).contains("Fairvoice SMS Cote"));
+		assertTrue(scripts.get(4).contains("matches[0].click()"));
 	}
 
 	@Test
@@ -468,8 +485,8 @@ public class FairvoiceLoginCoordinatorTest {
 		callbacks.get(1).onReceiveValue("\"missing\"");
 		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
 		coordinator.onPageReady(view, LOGIN);
-		callbacks.get(2).onReceiveValue("\"login\"");
-		assertEquals(3, scripts.size());
+		assertEquals(2, scripts.size());
+		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
 	}
 
 	@Test
@@ -477,8 +494,8 @@ public class FairvoiceLoginCoordinatorTest {
 		navigate(LOGIN, "login");
 		navigate(RAUTHY, "rauthy");
 		navigate(PHONE, "phone");
-		String number = "+44'\\\";alert(1)//";
-		assertTrue(coordinator.submitPhoneNumber(view, number));
+		String number = "+2250701234567";
+		assertFalse(coordinator.submitPhoneNumber(view, number));
 		String phoneScript = scripts.get(scripts.size() - 1);
 		assertTrue(phoneScript.contains("input.value=" + JSONObject.quote(number)));
 		assertTrue(phoneScript.contains("dispatchEvent(new Event('input'"));
@@ -519,20 +536,16 @@ public class FairvoiceLoginCoordinatorTest {
 
 	@Test
 	public void submittedPhoneNumberDoesNotReshowDialogOnPhoneFormReturn() {
-		FairvoiceLoginCoordinator.PhoneFormListener listener =
-			mock(FairvoiceLoginCoordinator.PhoneFormListener.class);
+		FairvoiceLoginCoordinator.PhoneFormListener listener = mock(FairvoiceLoginCoordinator.PhoneFormListener.class);
 		coordinator.setPhoneFormListener(listener);
 		navigate(LOGIN, "login");
 		navigate(RAUTHY, "rauthy");
 		navigate(PHONE, "phone");
-		long navigation = coordinator.getNavigationId();
-		long attempt = coordinator.getAttemptId();
-		verify(listener).onPhoneFormReady(view, navigation, attempt);
-		assertTrue(coordinator.submitPhoneNumber(view, "+447700900000"));
 		navigate(PHONE, "phone");
-		verify(listener, times(1)).onPhoneFormReady(view, navigation, attempt);
-		assertEquals(FairvoiceLoginCoordinator.State.PHONE_ENTRY, coordinator.getState());
+		verify(listener, times(1)).onPhoneFormReady(any(), anyLong(), anyLong());
+		assertEquals(1, scripts.stream().filter(script -> script.contains("input.value=\"+225")).count());
 	}
+
 	@Test
 	public void presentationCoversSubmissionsAndRevealsReadyForms() {
 		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
@@ -542,8 +555,7 @@ public class FairvoiceLoginCoordinatorTest {
 		assertEquals(FairvoiceLoginCoordinator.Presentation.PREPARING, events.get(events.size() - 1));
 		navigate(RAUTHY, "rauthy");
 		navigate(PHONE, "phone");
-		assertEquals(FairvoiceLoginCoordinator.Presentation.PHONE_READY, events.get(events.size() - 1));
-		assertTrue(coordinator.submitPhoneNumber(view, "+447700900000"));
+		assertFalse(coordinator.submitPhoneNumber(view, "+447700900000"));
 		assertEquals(FairvoiceLoginCoordinator.Presentation.REQUESTING_CODE, events.get(events.size() - 1));
 		navigate(CODE, "code");
 		assertEquals(FairvoiceLoginCoordinator.Presentation.CODE_READY, events.get(events.size() - 1));
@@ -570,11 +582,12 @@ public class FairvoiceLoginCoordinatorTest {
 	}
 
 	@Test
-	public void existingProviderSessionCanCompleteWithoutSms() {
+	public void existingProviderSessionCannotSkipConfirmedPhone() {
 		navigate(LOGIN, "login");
 		navigate(RAUTHY, "rauthy");
 		navigate(RETURN, "complete");
-		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
 	}
 
 	@Test

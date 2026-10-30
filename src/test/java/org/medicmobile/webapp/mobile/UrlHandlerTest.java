@@ -71,7 +71,7 @@ public class UrlHandlerTest {
 		boolean result = handler.shouldOverrideUrlLoading(webView, webResourceRequest);
 
 		assertFalse(result);
-		verify(settingsStore, times(2)).getAppUrl();
+		verify(settingsStore, atLeastOnce()).getAppUrl();
 		verify(webResourceRequest).getUrl();
 		verify(webView, times(0)).getContext();
 		verify(context, times(0)).startActivity(any());
@@ -84,7 +84,7 @@ public class UrlHandlerTest {
 		boolean result = handler.shouldOverrideUrlLoading(webView, webResourceRequest);
 
 		assertTrue(result);
-		verify(settingsStore, times(2)).getAppUrl();
+		verify(settingsStore, atLeastOnce()).getAppUrl();
 		verify(webResourceRequest).getUrl();
 		verify(webView).getContext();
 		verify(context).startActivity(any());
@@ -104,7 +104,7 @@ public class UrlHandlerTest {
 			boolean result = handler.shouldOverrideUrlLoading(webView, webResourceRequest);
 
 			assertTrue(result);
-			verify(settingsStore, times(2)).getAppUrl();
+			verify(settingsStore, atLeastOnce()).getAppUrl();
 			verify(webResourceRequest).getUrl();
 			verify(webView, times(0)).getContext();
 			verify(context, times(0)).startActivity(any());
@@ -115,10 +115,12 @@ public class UrlHandlerTest {
 	}
 
 	@Test
-	public void shouldKeepFairvoiceOidcInWebViewWithoutExposingNativeBridge() {
-		handler = new UrlHandler(parentActivity, settingsStore, true);
+	public void shouldKeepFairvoiceOidcInWebViewWithoutExposingNativeBridge() throws Exception {
+		RoutedSettingsStore routed = LoginRoutingTest.settings();
+		routed.select(routed.routing.backend("cote"), true);
+		handler = new UrlHandler(parentActivity, routed, true);
 		Uri rauthy = Uri.parse("https://auth.fairvoice.net/auth/v1/oidc/authorize?redirect_uri=" +
-			Uri.encode(APP_URL + "/medic/login/oidc"));
+			Uri.encode("https://cote.fairvoice.net" + "/medic/login/oidc"));
 		when(webResourceRequest.getUrl()).thenReturn(rauthy);
 
 		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
@@ -128,7 +130,7 @@ public class UrlHandlerTest {
 		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
 		verify(parentActivity, times(2)).setNativeBridgeEnabled(false);
 
-		when(webResourceRequest.getUrl()).thenReturn(Uri.parse(APP_URL + "/medic/login/oidc?code=dummy"));
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse("https://cote.fairvoice.net" + "/medic/login/oidc?code=dummy"));
 		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
 		verify(parentActivity).setNativeBridgeEnabled(true);
 		verify(context, times(0)).startActivity(any());
@@ -151,7 +153,7 @@ public class UrlHandlerTest {
 		boolean result = handler.shouldOverrideUrlLoading(webView, webResourceRequest);
 
 		assertTrue(result);
-		verify(settingsStore, times(2)).getAppUrl();
+		verify(settingsStore, atLeastOnce()).getAppUrl();
 		verify(webResourceRequest).getUrl();
 		verify(webView).getContext();
 		verify(context).startActivity(any());

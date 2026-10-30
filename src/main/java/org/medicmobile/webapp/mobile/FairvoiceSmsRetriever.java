@@ -5,7 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.os.Build;
+import androidx.core.content.ContextCompat;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -83,12 +83,8 @@ final class FairvoiceSmsRetriever {
 		};
 		try {
 			IntentFilter filter = new IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION);
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-				activity.registerReceiver(receiver, filter, SmsRetriever.SEND_PERMISSION, handler,
-					Context.RECEIVER_EXPORTED);
-			} else {
-				activity.registerReceiver(receiver, filter, SmsRetriever.SEND_PERMISSION, handler);
-			}
+			ContextCompat.registerReceiver(activity, receiver, filter, SmsRetriever.SEND_PERMISSION, handler,
+				ContextCompat.RECEIVER_EXPORTED);
 			timeout = () -> {
 				if (pending && generation == activeGeneration && attempt == attemptId) { manualFallback(); }
 			};
@@ -135,6 +131,7 @@ final class FairvoiceSmsRetriever {
 		stop();
 		Toast.makeText(activity, R.string.fairvoice_sms_manual, Toast.LENGTH_LONG).show();
 		if (callback != null) { callback.onReady(); }
+		else { coordinator.chooseManualLogin(); }
 	}
 
 	private void deliverReady() {

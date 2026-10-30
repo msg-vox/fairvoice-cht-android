@@ -32,13 +32,12 @@ public class UrlHandler extends WebViewClient {
 
 	EmbeddedBrowserActivity parentActivity;
 	SettingsStore settings;
-	private final String oidcRedirectUriQueryParam;
 	private final boolean keepFairvoiceOidcInWebView;
 	private final FairvoiceLoginCoordinator fairvoiceLoginCoordinator;
 	private boolean fairvoiceOidcInProgress;
 
 	public UrlHandler(EmbeddedBrowserActivity parentActivity, SettingsStore settings) {
-		this(parentActivity, settings, "fairvoice".equals(BuildConfig.FLAVOR), null);
+		this(parentActivity, settings, settings instanceof RoutedSettingsStore, null);
 	}
 
 	UrlHandler(EmbeddedBrowserActivity parentActivity, SettingsStore settings, boolean keepFairvoiceOidcInWebView) {
@@ -47,14 +46,13 @@ public class UrlHandler extends WebViewClient {
 
 	UrlHandler(EmbeddedBrowserActivity parentActivity, SettingsStore settings,
 		FairvoiceLoginCoordinator fairvoiceLoginCoordinator) {
-		this(parentActivity, settings, "fairvoice".equals(BuildConfig.FLAVOR), fairvoiceLoginCoordinator);
+		this(parentActivity, settings, settings instanceof RoutedSettingsStore, fairvoiceLoginCoordinator);
 	}
 
 	private UrlHandler(EmbeddedBrowserActivity parentActivity, SettingsStore settings,
 		boolean keepFairvoiceOidcInWebView, FairvoiceLoginCoordinator fairvoiceLoginCoordinator) {
 		this.parentActivity = parentActivity;
 		this.settings = settings;
-		this.oidcRedirectUriQueryParam = "redirect_uri=" + Uri.encode(this.settings.getAppUrl() + "/medic/login/oidc");
 		this.keepFairvoiceOidcInWebView = keepFairvoiceOidcInWebView;
 		this.fairvoiceLoginCoordinator = fairvoiceLoginCoordinator;
 	}
@@ -67,15 +65,25 @@ public class UrlHandler extends WebViewClient {
 			parentActivity.setNativeBridgeEnabled(true);
 			return false;
 		}
-		if (isUrlRelated(this.settings.getAppUrl(), uri)) {
+		if (settings instanceof RoutedSettingsStore ? isAppOrigin(uri) : isUrlRelated(this.settings.getAppUrl(), uri)) {
 			// Load all related URLs in the WebView
 			return false;
 		}
 		if (keepFairvoiceOidcInWebView && isFairvoiceOidcUrl(uri)) {
-			// Keep the OIDC redirects in this WebView and remove the native bridge
-			// before loading identity-provider content.
 			parentActivity.setNativeBridgeEnabled(false);
 			fairvoiceOidcInProgress = true;
+			if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.isAutomaticLogin()
+				&& "/auth/v1/oidc/authorize".equals(uri.getPath())
+				&& !"login".equals(uri.getQueryParameter("prompt"))) {
+				Uri.Builder fresh = uri.buildUpon().clearQuery();
+				for (String key : uri.getQueryParameterNames()) {
+					if (!"prompt".equals(key) && !"max_age".equals(key)) {
+						for (String value : uri.getQueryParameters(key)) { fresh.appendQueryParameter(key, value); }
+					}
+				}
+				view.loadUrl(fresh.appendQueryParameter("prompt", "login").appendQueryParameter("max_age", "0").build().toString());
+				return true;
+			}
 			return false;
 		}
 		if (isOidcProviderUrl(uri)) {
@@ -97,19 +105,22 @@ public class UrlHandler extends WebViewClient {
 		Uri appUri = Uri.parse(settings.getAppUrl());
 		return appUri.getScheme().equals(uri.getScheme())
 			&& appUri.getHost().equals(uri.getHost())
-			&& appUri.getPort() == uri.getPort();
+			&& appUri.getPort() == uri.getPort() && uri.getUserInfo() == null;
 	}
 
 	private boolean isFairvoiceOidcUrl(Uri uri) {
-		if (uri == null || !"https".equals(uri.getScheme()) || uri.getPort() != -1) {
+		if (uri == null || !"https".equals(uri.getScheme()) || uri.getPort() != -1 || uri.getUserInfo() != null) {
 			return false;
 		}
-		boolean isRauthy = "auth.fairvoice.net".equals(uri.getHost());
-		boolean isSmsIdp = "sms-idp.fairvoice.net".equals(uri.getHost());
+		LoginRouting.Backend backend = settings instanceof RoutedSettingsStore
+			? ((RoutedSettingsStore) settings).selected() : null;
+		boolean isRauthy = backend != null && LoginRouting.hasOrigin(uri.toString(), backend.authOrigin);
+		boolean isSmsIdp = backend != null && LoginRouting.hasOrigin(uri.toString(), backend.smsOrigin);
 		if (!isRauthy && !isSmsIdp) {
 			return false;
 		}
-		if (fairvoiceOidcInProgress) {
+		if (fairvoiceOidcInProgress && (fairvoiceLoginCoordinator == null
+			|| fairvoiceLoginCoordinator.isLoginProvider(uri.toString()))) {
 			return true;
 		}
 		return isRauthy
@@ -131,7 +142,7 @@ public class UrlHandler extends WebViewClient {
 		}
 		return uriToTest
 			.toString()
-			.contains(oidcRedirectUriQueryParam);
+			.contains("redirect_uri=" + Uri.encode(settings.getAppUrl() + "/medic/login/oidc"));
 	}
 
 	/**
@@ -241,6 +252,9 @@ public class UrlHandler extends WebViewClient {
 	 * 	login again.
 	 */
 	@Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
+		if (settings instanceof RoutedSettingsStore) {
+			parentActivity.setNativeBridgeEnabled(isAppOrigin(url == null ? null : Uri.parse(url)));
+		}
 		if (fairvoiceLoginCoordinator != null) {
 			fairvoiceLoginCoordinator.onNavigationStarted(url);
 		}

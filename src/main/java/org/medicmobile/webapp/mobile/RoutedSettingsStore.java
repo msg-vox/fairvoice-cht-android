@@ -50,7 +50,7 @@ final class RoutedSettingsStore extends BrandedSettingsStore {
 	boolean isApplicationUrl(String url) {
 		if (!LoginRouting.hasOrigin(url, getAppUrl())) { return false; }
 		String path = Uri.parse(url).getPath();
-		return path != null && !path.startsWith("/medic/login");
+		return path != null && !path.startsWith("/medic/login") && !path.startsWith("/medic/logout");
 	}
 
 	@Override String getLastUrl() {

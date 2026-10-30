@@ -58,7 +58,7 @@ public class FairvoiceLoginOverlayTest {
 		doAnswer(invocation -> {
 			present(FairvoiceLoginCoordinator.Presentation.FALLBACK);
 			return null;
-		}).when(coordinator).cancel();
+		}).when(coordinator).chooseManualLogin();
 	}
 
 	@After
@@ -72,18 +72,18 @@ public class FairvoiceLoginOverlayTest {
 	}
 
 	@Test
-	public void manualSmsCodePageShowsResetWithRealCoordinator() {
+	public void manualLoginShowsResetWithRealCoordinator() throws Exception {
 		overlay.destroy();
-		coordinator = new FairvoiceLoginCoordinator();
+		coordinator = new FairvoiceLoginCoordinator(LoginRoutingTest.settings());
 		overlay = new FairvoiceLoginOverlay(activity, webView, coordinator);
-		coordinator.onNavigationStarted("https://cht-staging.fairvoice.net/medic/login");
+		coordinator.initialize(webView);
 		coordinator.chooseManualLogin();
-		coordinator.onNavigationStarted("https://sms-idp.fairvoice.net/login/verify");
+		coordinator.onNavigationStarted("https://playstore.fairvoice.net/medic/login");
 		View reset = activity.findViewById(R.id.fairvoiceLoginReset);
 		assertFalse(overlay.isVisible());
 		assertEquals(View.VISIBLE, reset.getVisibility());
 		reset.performClick();
-		verify(webView).loadUrl("https://cht-staging.fairvoice.net/medic/login");
+		verify(webView).loadUrl("about:blank");
 		assertTrue(overlay.isVisible());
 		assertEquals(View.VISIBLE, activity.findViewById(R.id.fairvoiceLoginChoices).getVisibility());
 	}
@@ -139,7 +139,7 @@ public class FairvoiceLoginOverlayTest {
 		assertEquals(View.VISIBLE, activity.findViewById(R.id.fairvoiceLoginChoices).getVisibility());
 		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5));
 		assertTrue(overlay.isVisible());
-		verify(coordinator, times(0)).cancel();
+		verify(coordinator, times(0)).chooseManualLogin();
 		automatic.performClick();
 		verify(coordinator).startAutomaticLogin(webView);
 		activity.findViewById(R.id.fairvoiceLoginChoiceManual).performClick();
@@ -180,7 +180,7 @@ public class FairvoiceLoginOverlayTest {
 		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20));
 		present(FairvoiceLoginCoordinator.Presentation.SIGNING_IN);
 		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
-		verify(coordinator).cancel();
+		verify(coordinator).chooseManualLogin();
 		assertFalse(overlay.isVisible());
 	}
 
@@ -190,7 +190,7 @@ public class FairvoiceLoginOverlayTest {
 		present(FairvoiceLoginCoordinator.Presentation.CODE_READY);
 		visualCallbacks.get(0).onComplete(0);
 		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5));
-		verify(coordinator, times(0)).cancel();
+		verify(coordinator, times(0)).chooseManualLogin();
 		assertFalse(overlay.isVisible());
 	}
 
@@ -198,7 +198,7 @@ public class FairvoiceLoginOverlayTest {
 	public void manualActionImmediatelyRevealsWebView() {
 		present(FairvoiceLoginCoordinator.Presentation.PREPARING);
 		activity.findViewById(R.id.fairvoiceLoginManual).performClick();
-		verify(coordinator).cancel();
+		verify(coordinator).chooseManualLogin();
 		assertFalse(overlay.isVisible());
 	}
 
@@ -213,7 +213,7 @@ public class FairvoiceLoginOverlayTest {
 		present(FairvoiceLoginCoordinator.Presentation.SIGNING_IN);
 		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1));
 		assertFalse(overlay.isVisible());
-		verify(coordinator, times(0)).cancel();
+		verify(coordinator, times(0)).chooseManualLogin();
 	}
 
 }

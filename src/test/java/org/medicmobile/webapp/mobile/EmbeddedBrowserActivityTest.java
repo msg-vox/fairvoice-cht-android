@@ -319,18 +319,20 @@ public class EmbeddedBrowserActivityTest {
 					embeddedBrowserActivity.onNewIntent(intent);
 
 					verify(intent, times(1)).getData();
+					String expected = SettingsStore.in(embeddedBrowserActivity).getUrlToLoad(Uri.parse(url));
 					medicLogMock.verify(() -> MedicLog.trace(
 						eq(embeddedBrowserActivity),
 						eq("Pointing browser to: %s"),
-						eq(url)
+						eq(expected)
 					));
 				});
 		}
 	}
 	@Test
-	public void loginOverlayStartsHidden() {
+	public void freshInstallShowsChoicesOnlyWhenRoutingIsConfigured() {
 		scenarioRule.getScenario().onActivity(activity ->
-			assertEquals(View.GONE, activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility()));
+			assertEquals(LoginRouting.load(activity) == null ? View.GONE : View.VISIBLE,
+				activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility()));
 	}
 
 	@Test
@@ -338,7 +340,7 @@ public class EmbeddedBrowserActivityTest {
 		assumeTrue("fairvoice".equals(BuildConfig.FLAVOR));
 		scenarioRule.getScenario().onActivity(activity -> {
 			WebView webView = activity.findViewById(R.id.wbvMain);
-			webView.getWebViewClient().onPageStarted(webView, "https://cht-staging.fairvoice.net/medic/login", null);
+			assertEquals(null, webView.getUrl());
 			assertEquals(View.VISIBLE, activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility());
 			activity.onBackPressed();
 			assertEquals(View.GONE, activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility());
@@ -346,16 +348,17 @@ public class EmbeddedBrowserActivityTest {
 	}
 
 	@Test
-	public void recreationDoesNotRetainAnOldLoginOverlay() {
+	public void recreationReturnsToChoicesWithoutRestoringAuthenticationTransaction() {
 		assumeTrue("fairvoice".equals(BuildConfig.FLAVOR));
 		scenarioRule.getScenario().onActivity(activity -> {
 			WebView webView = activity.findViewById(R.id.wbvMain);
-			webView.getWebViewClient().onPageStarted(webView, "https://cht-staging.fairvoice.net/medic/login", null);
+			assertEquals(null, webView.getUrl());
 			assertEquals(View.VISIBLE, activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility());
 		});
 		scenarioRule.getScenario().recreate();
 		scenarioRule.getScenario().onActivity(activity ->
-			assertEquals(View.GONE, activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility()));
+			assertEquals(LoginRouting.load(activity) == null ? View.GONE : View.VISIBLE,
+				activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility()));
 	}
 
 }

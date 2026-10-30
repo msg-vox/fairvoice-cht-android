@@ -91,4 +91,6 @@
   <string name="domainAppAssociationIconDescription">Domain Icon</string>
   <string name="domainAppAssociationRequestOkButton">Yes, link domain</string>
   <string name="domainAppAssociationRequestDenyButton">Don\'t link</string>
+  <string name="fairvoice_phone_unsupported">Automatic login is unavailable for this country code. Edit your number or choose manual login.</string>
+  <string name="fairvoice_phone_country_changed">Country updated to match your number. Confirm again to continue.</string>
 </resources>

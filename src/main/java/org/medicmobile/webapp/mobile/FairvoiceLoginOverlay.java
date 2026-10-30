@@ -133,7 +133,7 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 	boolean isVisible() { return overlay.getVisibility() == View.VISIBLE; }
 
 	void continueManually() {
-		if (!destroyed) { coordinator.cancel(); }
+		if (!destroyed) { coordinator.chooseManualLogin(); }
 	}
 
 	void destroy() {

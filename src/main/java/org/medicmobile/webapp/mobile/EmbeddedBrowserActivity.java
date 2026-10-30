@@ -90,12 +90,15 @@ public class EmbeddedBrowserActivity extends Activity {
 
 		this.settings = SettingsStore.in(this);
 		this.appUrl = settings.getAppUrl();
-		if ("fairvoice".equals(BuildConfig.FLAVOR)) {
-			fairvoiceLoginCoordinator = new FairvoiceLoginCoordinator();
+		if (settings instanceof RoutedSettingsStore) {
+			fairvoiceLoginCoordinator = new FairvoiceLoginCoordinator((RoutedSettingsStore) settings);
 			fairvoiceSmsRetriever = new FairvoiceSmsRetriever(this, fairvoiceLoginCoordinator);
 			fairvoiceLoginCoordinator.setSmsRetriever(fairvoiceSmsRetriever);
-			fairvoicePhoneNumberFlow = new FairvoicePhoneNumberFlow(this, fairvoiceLoginCoordinator,
-				fairvoiceSmsRetriever);
+			fairvoiceLoginCoordinator.setBackendNavigationListener(() -> {
+				appUrl = settings.getAppUrl();
+				setNativeBridgeEnabled(true);
+			});
+			fairvoicePhoneNumberFlow = new FairvoicePhoneNumberFlow(this, fairvoiceLoginCoordinator);
 			fairvoiceLoginCoordinator.setPhoneFormListener(fairvoicePhoneNumberFlow);
 		}
 
@@ -146,13 +149,14 @@ public class EmbeddedBrowserActivity extends Activity {
 
 		initializeNotifications();
 
+		if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.initialize(container)) { return; }
 		String recentNavigation = settings.getLastUrl();
 		Intent appLinkIntent = getIntent();
 		Uri appLinkData = appLinkIntent.getData();
 		if (appLinkData != null) {
 			// The app has been opened via an app link.
 			browseTo(appLinkData);
-		} else if (isValidNavigationUrl(appUrl, recentNavigation)) {
+		} else if (isValidNavigationUrl(settings.getAppUrl(), recentNavigation)) {
 			// The app has been opened normally, and the user can start where they left off.
 			container.loadUrl(recentNavigation);
 		} else {
@@ -195,7 +199,7 @@ public class EmbeddedBrowserActivity extends Activity {
 	@Override
 	protected void onStop() {
 		String recentNavigation = container.getUrl();
-		if (isValidNavigationUrl(appUrl, recentNavigation)) {
+		if (isValidNavigationUrl(settings.getAppUrl(), recentNavigation)) {
 			try {
 				settings.setLastUrl(recentNavigation);
 			} catch (SettingsException e) {
@@ -216,6 +220,10 @@ public class EmbeddedBrowserActivity extends Activity {
 
 	@Override public void onBackPressed() {
 		trace(this, "onBackPressed()");
+		if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.isResetAvailable()) {
+			fairvoiceLoginCoordinator.resetLogin(container);
+			return;
+		}
 		if (fairvoiceLoginOverlay != null && fairvoiceLoginOverlay.isVisible()) {
 			fairvoiceLoginOverlay.continueManually();
 			return;
