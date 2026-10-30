@@ -65,13 +65,16 @@ final class FairvoiceLoginCoordinator {
 			.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
 		return "(function(){var expected=" + label + ";" +
 			"function norm(s){return s.replace(/\\s+/g,' ').trim();}" +
-			"var buttons=document.querySelectorAll('button[type=\"button\"]');var matches=[];" +
+			"var buttons=document.querySelectorAll('button[type=\"button\"]');var matches=[];var exact=0,disabled=0,hidden=0;" +
 			"for(var i=0;i<buttons.length;i++){var b=buttons[i];" +
 			"var label=norm(b.getAttribute('name')||b.getAttribute('aria-label')||b.textContent||'');" +
 			"if(label.indexOf('Login: ')==0)label=label.substring(7);" +
-			"if(norm(label)==norm(expected)&&!b.matches(':disabled')&&b.getAttribute('aria-disabled')!='true'" +
-			"&&b.getClientRects().length&&getComputedStyle(b).visibility=='visible'&&getComputedStyle(b).opacity!='0')matches.push(b);}" +
-			"if(matches.length!=1)return 'missing';" +
+			"if(norm(label)!=norm(expected))continue;exact++;" +
+			"if(b.matches(':disabled')||b.getAttribute('aria-disabled')=='true'){disabled++;continue;}" +
+			"if(!b.getClientRects().length||getComputedStyle(b).visibility!='visible'||getComputedStyle(b).opacity=='0'){hidden++;continue;}" +
+			"matches.push(b);}" +
+			"if(matches.length!=1)return " + (click ? "'missing'" :
+				"'missing:buttons='+buttons.length+',exact='+exact+',disabled='+disabled+',hidden='+hidden+',eligible='+matches.length") + ";" +
 			(click ? "matches[0].click();return 'clicked'})()" : "return 'rauthy'})()");
 	}
 
@@ -286,8 +289,11 @@ final class FairvoiceLoginCoordinator {
 			if (count + 1 < MAX_PROBES) {
 				view.postDelayed(() -> probe(view, url, page, navigation, attempt, count + 1), PROBE_INTERVAL_MS);
 			} else if (state != State.COMPLETE) {
+				String diagnostic = match.matches("missing:buttons=[0-9]+,exact=[0-9]+,disabled=[0-9]+,hidden=[0-9]+,eligible=[0-9]+")
+					|| match.matches("login|complete|phone|code|error|rauthy") ? match : "unrecognized";
+				log(this, "Fairvoice login: expected page element unavailable; page=%s state=%s backend=%s result=%s",
+					page, state, backend.id, diagnostic);
 				fallback();
-				log(this, "Fairvoice login: expected page element unavailable");
 			}
 		});
 	}

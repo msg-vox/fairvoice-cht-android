@@ -95,12 +95,24 @@ public class LoginProviderScriptTest {
 			button(name, "style='visibility:hidden'"), button(name, "style='opacity:0'")
 		}) {
 			page(buttons);
-			assertEquals("\"missing\"", evaluate(coordinator.providerScript(false)));
+			assertTrue(evaluate(coordinator.providerScript(false)).startsWith("\"missing:buttons="));
 			assertEquals("\"missing\"", evaluate(coordinator.providerScript(true)));
 			assertEquals("null", evaluate("window.chosen"));
 		}
 		page(button("  Login:  Fairvoice   SMS Cote  ", "") + button(name, "disabled"));
 		assertEquals("\"rauthy\"", evaluate(coordinator.providerScript(false)));
 		assertEquals("\"clicked\"", evaluate(coordinator.providerScript(true)));
+	}
+
+	@Test public void reportsProviderEligibilityWithoutPageText() throws Exception {
+		FairvoiceLoginCoordinator coordinator = coordinator("cote");
+		String name = "Login: Fairvoice SMS Cote";
+		page(button("Login: Fairvoice SMS", "") + button(name, "disabled")
+			+ button(name, "style='display:none'") + button(name, ""));
+		assertEquals("\"rauthy\"", evaluate(coordinator.providerScript(false)));
+		page(button("Login: Fairvoice SMS", "") + button(name, "disabled")
+			+ button(name, "style='display:none'"));
+		assertEquals("\"missing:buttons=3,exact=2,disabled=1,hidden=1,eligible=0\"",
+			evaluate(coordinator.providerScript(false)));
 	}
 }
