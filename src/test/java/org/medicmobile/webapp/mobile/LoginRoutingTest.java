@@ -19,6 +19,13 @@ public class LoginRoutingTest {
 		}
 	}
 
+	static RoutedSettingsStore settings() throws Exception {
+		android.content.Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+		android.content.SharedPreferences prefs = context.getSharedPreferences("coordinator-test", 0);
+		prefs.edit().clear().commit();
+		return new RoutedSettingsStore(prefs, configuration());
+	}
+
 	@Test public void resolvesFinalNumbersAndExplicitCountryOverrides() throws Exception {
 		LoginRouting routing = configuration();
 		assertEquals("cote", routing.resolve("+2250701234567").id);

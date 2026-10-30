@@ -92,6 +92,9 @@ public abstract class SettingsStore {
 				SettingsStore.class.getName(),
 				Context.MODE_PRIVATE);
 
+		LoginRouting routing = LoginRouting.load(ctx);
+		if (routing != null) { return new RoutedSettingsStore(prefs, routing); }
+
 		String appHost = ctx.getResources().getString(R.string.app_host);
 		String scheme = ctx.getResources().getString(R.string.scheme);
 		if(appHost.length() > 0) {
