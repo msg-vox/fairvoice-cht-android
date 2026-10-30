@@ -41,13 +41,16 @@ public class AppNotificationManager {
 
 	private final Context context;
 	private final NotificationManager manager;
-	private final String appUrl;
+	private final SettingsStore settings;
 	private final AppDataStore appDataStore;
 
 	public AppNotificationManager(Context context) {
+		this(context, SettingsStore.in(context));
+	}
+
+	AppNotificationManager(Context context, SettingsStore settings) {
 		this.context = context.getApplicationContext();
-		SettingsStore settings = SettingsStore.in(context);
-		this.appUrl = settings.getAppUrl();
+		this.settings = settings;
 		manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
 		appDataStore = AppDataStore.getInstance(this.context);
 		createNotificationChannel();
@@ -113,7 +116,7 @@ public class AppNotificationManager {
 
 	private void showMultipleTaskNotifications(JSONArray dataArray) throws JSONException {
 		Intent intent = new Intent(context, EmbeddedBrowserActivity.class);
-		intent.setData(Uri.parse(TextUtils.concat(appUrl, "/#/tasks").toString()));
+		intent.setData(Uri.parse(TextUtils.concat(settings.getAppUrl(), "/#/tasks").toString()));
 		long maxNotifications = appDataStore.getLongBlocking(MAX_NOTIFICATIONS_TO_SHOW_KEY, 8L);
 		long latestStoredTimestamp = getLatestStoredTimestamp(getStartOfDay());
 		int counter = 0;

@@ -189,6 +189,19 @@ public class AppNotificationManagerTest {
 		assertEquals(0, shadowNotificationManager.getAllNotifications().size());
 	}
 
+	@Test
+	public void notificationNavigationUsesTheCurrentBackend() throws Exception {
+		Context context = RuntimeEnvironment.getApplication();
+		RoutedSettingsStore settings = LoginRoutingTest.settings();
+		settings.select(settings.routing.backend("cote"), true);
+		AppNotificationManager manager = new AppNotificationManager(context, settings);
+		settings.select(settings.routing.backend("hredd"), true);
+		manager.showNotificationsFromJsArray("[" + getJSTaskNotificationString(startOfDay, startOfDay, startOfDay) + "]");
+		android.app.Notification notification = shadowNotificationManager.getAllNotifications().get(0);
+		assertEquals("https://hredd.fairvoice.net/#/tasks",
+			Shadows.shadowOf(notification.contentIntent).getSavedIntent().getDataString());
+	}
+
 	private void useBlockingDataStoreGet() {
 		doAnswer(invocation -> {
 			appDataStore.saveLongBlocking(AppNotificationManager.LATEST_NOTIFICATION_TIMESTAMP_KEY, invocation.getArgument(0));
