@@ -10,7 +10,7 @@
 	<string name="fairvoice_login_requesting_code">Requesting your code…</string>
 	<string name="fairvoice_login_signing_in">Signing you in…</string>
 	<string name="fairvoice_login_manual">Continue manually</string>
-	<string name="fairvoice_login_timeout">Sign-in is taking longer than expected. Continue using the form.</string>
+	<string name="fairvoice_login_timeout">Automatic login timed out. Use manual login or reset to try again.</string>
 	<string name="app_name">CHT Android</string>
 	<string name="fairvoice_phone_confirm_title">Confirm mobile number</string>
 	<string name="fairvoice_phone_enter_title">Enter mobile number</string>
@@ -20,14 +20,14 @@
 	<string name="fairvoice_phone_invalid_hint">Check this number and its country before continuing.</string>
 	<string name="fairvoice_phone_label">Mobile number</string>
 	<string name="fairvoice_phone_hint">National number or + international number</string>
-	<string name="fairvoice_phone_help">Check the country for a national number. You will enter the SMS code on the next page.</string>
+	<string name="fairvoice_phone_help">Check the country for a national number, then confirm to continue with automatic login.</string>
 	<string name="fairvoice_phone_error">Check the mobile number and country, or enter the number with a + country code.</string>
 	<string name="fairvoice_country_label">Country or region</string>
 	<string name="fairvoice_country_choose">Choose country or region</string>
 	<string name="fairvoice_country_title">Choose country or region</string>
 	<string name="fairvoice_country_search">Search country or calling code</string>
-	<string name="fairvoice_phone_send">Send login code</string>
-	<string name="fairvoice_phone_web_form">Use web form</string>
+	<string name="fairvoice_phone_send">Confirm and continue</string>
+	<string name="fairvoice_phone_web_form">Use manual login</string>
 	<string name="fairvoice_sms_manual">Enter the login code from your SMS in the web form.</string>
 
 	<string name="scheme">https</string>
@@ -93,4 +93,5 @@
   <string name="domainAppAssociationRequestDenyButton">Don\'t link</string>
   <string name="fairvoice_phone_unsupported">Automatic login is unavailable for this country code. Edit your number or choose manual login.</string>
   <string name="fairvoice_phone_country_changed">Country updated to match your number. Confirm again to continue.</string>
+  <string name="fairvoice_login_unavailable">Automatic login is unavailable. Use manual login or reset to try again.</string>
 </resources>

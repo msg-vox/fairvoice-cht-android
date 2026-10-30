@@ -22,6 +22,8 @@ public class RoutedSettingsStoreTest {
 		assertNull(settings.getLastUrl());
 		assertEquals(routing.manual.loginUrl(), settings.getUrlToLoad(null));
 		settings.select(routing.backend("cote"), true);
+		assertTrue(settings.isLoginPending());
+		settings.markAuthenticated();
 		settings.setLastUrl("https://cote.fairvoice.net/#/tasks");
 		assertEquals("https://cote.fairvoice.net/#/tasks", new RoutedSettingsStore(prefs, routing).getLastUrl());
 		settings.select(routing.backend("hredd"), true);

@@ -638,4 +638,80 @@ public class FairvoiceLoginCoordinatorTest {
 		assertEquals(FairvoiceLoginCoordinator.Presentation.FALLBACK, events.get(events.size() - 1));
 	}
 
+	@Test
+	public void allCallingCodesResolveBeforeAnyBackendOrProviderRequest() throws Exception {
+		String[][] routes = {
+			{ "+2250701234567", "cote", "Fairvoice SMS Cote" },
+			{ "+919876543210", "hredd", "Fairvoice SMS HREDD" },
+			{ "+447911123456", "cote", "Fairvoice SMS Cote" },
+			{ "+33612345678", "cote", "Fairvoice SMS Cote" }
+		};
+		for (String[] route : routes) {
+			RoutedSettingsStore settings = LoginRoutingTest.settings();
+			FairvoiceLoginCoordinator flow = new FairvoiceLoginCoordinator(settings);
+			clearInvocations(view);
+			assertTrue(flow.initialize(view));
+			flow.startAutomaticLogin(view);
+			verify(view, times(0)).loadUrl(anyString());
+			assertTrue(flow.confirmNumber(view, route[0]));
+			assertEquals(route[1], settings.selected().id);
+			verify(view).loadUrl(settings.selected().loginUrl());
+			assertTrue(flow.providerScript(false).contains(route[2]));
+			assertTrue(flow.providerScript(true).contains(route[2]));
+		}
+	}
+
+	@Test
+	public void interruptedLoginRestartsAtChoicesButCompletedSessionRestores() throws Exception {
+		RoutedSettingsStore settings = LoginRoutingTest.settings();
+		settings.select(settings.routing.backend("hredd"), true);
+		FairvoiceLoginCoordinator restarted = new FairvoiceLoginCoordinator(settings);
+		assertTrue(restarted.initialize(view));
+		assertFalse(settings.hasSelection());
+		verify(view, times(0)).loadUrl(anyString());
+		settings.select(settings.routing.backend("hredd"), true);
+		settings.markAuthenticated();
+		assertFalse(new FairvoiceLoginCoordinator(settings).initialize(view));
+		assertEquals("https://hredd.fairvoice.net", settings.getAppUrl());
+	}
+
+	@Test
+	public void resetDiscardsOldNumberAndCallbacksBeforeSelectingAnotherBackend() {
+		navigate(LOGIN, "login");
+		ValueCallback<String> old = callbacks.get(callbacks.size() - 1);
+		long attempt = coordinator.getAttemptId();
+		coordinator.resetLogin(view);
+		coordinator.startAutomaticLogin(view);
+		assertTrue(coordinator.getAttemptId() > attempt);
+		assertFalse(coordinator.isPreAuthCurrent(coordinator.getNavigationId(), attempt));
+		assertTrue(coordinator.confirmNumber(view, "+919876543210"));
+		old.onReceiveValue("\"missing\"");
+		assertEquals(FairvoiceLoginCoordinator.State.CHT_LOGIN, coordinator.getState());
+		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
+		int count = scripts.size();
+		coordinator.onPageReady(view, LOGIN);
+		assertEquals(count, scripts.size());
+	}
+
+	@Test
+	public void smsRetrievalStartsOnceAfterProviderFormAndRejectsLateReadiness() {
+		FairvoiceSmsRetriever retriever = mock(FairvoiceSmsRetriever.class);
+		List<FairvoiceSmsRetriever.StartCallback> ready = new ArrayList<>();
+		doAnswer(invocation -> { ready.add(invocation.getArgument(1)); return null; })
+			.when(retriever).start(anyLong(), any());
+		coordinator.setSmsRetriever(retriever);
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		verify(retriever, times(0)).start(anyLong(), any());
+		navigate(PHONE, "phone");
+		coordinator.onPageReady(view, PHONE);
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"phone\"");
+		verify(retriever, times(1)).start(anyLong(), any());
+		coordinator.chooseManualLogin();
+		int count = scripts.size();
+		ready.get(0).onReady();
+		assertEquals(count, scripts.size());
+		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
+	}
+
 }

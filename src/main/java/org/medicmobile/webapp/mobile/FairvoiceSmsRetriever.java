@@ -129,7 +129,8 @@ final class FairvoiceSmsRetriever {
 	private void manualFallback() {
 		StartCallback callback = readyCallback;
 		stop();
-		Toast.makeText(activity, R.string.fairvoice_sms_manual, Toast.LENGTH_LONG).show();
+		Toast.makeText(activity, callback == null ? R.string.fairvoice_login_timeout : R.string.fairvoice_sms_manual,
+			Toast.LENGTH_LONG).show();
 		if (callback != null) { callback.onReady(); }
 		else { coordinator.chooseManualLogin(); }
 	}

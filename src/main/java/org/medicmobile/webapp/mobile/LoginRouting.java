@@ -94,9 +94,10 @@ final class LoginRouting {
 				case "route":
 					String code = parser.getAttributeValue(null, "callingCode");
 					if (code == null || !code.matches("[1-9][0-9]{0,2}")
-						|| routes.put(code, parser.getAttributeValue(null, "backend")) != null) {
+						|| routes.containsKey(code)) {
 						throw new IllegalArgumentException("Invalid or duplicate calling code");
 					}
+					routes.put(code, parser.getAttributeValue(null, "backend"));
 					break;
 				default:
 					throw new IllegalArgumentException("Unknown login routing element");

@@ -53,6 +53,10 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 		reset.setVisibility(coordinator.isResetAvailable() ? View.VISIBLE : View.GONE);
 		long currentRevision = ++revision;
 		switch (presentation) {
+			case ERROR:
+				Toast.makeText(activity, R.string.fairvoice_login_unavailable, Toast.LENGTH_LONG).show();
+				hide();
+				break;
 			case CHOICE:
 				show(R.string.fairvoice_login_choice);
 				String region = FairvoicePhoneNumbers.networkRegion(activity);

@@ -207,4 +207,47 @@ public class UrlHandlerTest {
 		verify(parentActivity, never()).evaluateJavascript(any(), anyBoolean());
 	}
 
+	@Test
+	public void routedSsoForcesFreshAuthenticationBeforeLoadingProvider() throws Exception {
+		RoutedSettingsStore settings = LoginRoutingTest.settings();
+		FairvoiceLoginCoordinator coordinator = new FairvoiceLoginCoordinator(settings);
+		coordinator.initialize(webView);
+		coordinator.startAutomaticLogin(webView);
+		coordinator.confirmNumber(webView, "+919876543210");
+		handler = new UrlHandler(parentActivity, settings, coordinator);
+		Uri authorize = Uri.parse("https://auth.fairvoice.net/auth/v1/oidc/authorize")
+			.buildUpon().appendQueryParameter("redirect_uri", "https://hredd.fairvoice.net/medic/login/oidc")
+			.appendQueryParameter("state", "unchanged-state").appendQueryParameter("prompt", "none").build();
+		when(webResourceRequest.getUrl()).thenReturn(authorize);
+		assertTrue(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
+		verify(parentActivity).setNativeBridgeEnabled(false);
+		org.mockito.ArgumentCaptor<String> navigation = org.mockito.ArgumentCaptor.forClass(String.class);
+		verify(webView, times(2)).loadUrl(navigation.capture());
+		Uri fresh = Uri.parse(navigation.getValue());
+		assertEquals("login", fresh.getQueryParameter("prompt"));
+		assertEquals("0", fresh.getQueryParameter("max_age"));
+		assertEquals("unchanged-state", fresh.getQueryParameter("state"));
+		assertEquals("https://hredd.fairvoice.net/medic/login/oidc", fresh.getQueryParameter("redirect_uri"));
+		when(webResourceRequest.getUrl()).thenReturn(fresh);
+		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
+	}
+
+	@Test
+	public void backendSwitchUpdatesAllowlistAndDoesNotTrustRelatedHosts() throws Exception {
+		RoutedSettingsStore settings = LoginRoutingTest.settings();
+		settings.select(settings.routing.backend("cote"), true);
+		handler = new UrlHandler(parentActivity, settings, true);
+		settings.select(settings.routing.backend("hredd"), true);
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse("https://hredd.fairvoice.net/#/tasks"));
+		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
+		for (String url : new String[] { "https://cote.fairvoice.net/#/tasks", "http://hredd.fairvoice.net/",
+			"https://evil.hredd.fairvoice.net/", "https://user@hredd.fairvoice.net/" }) {
+			when(webResourceRequest.getUrl()).thenReturn(Uri.parse(url));
+			assertTrue(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
+		}
+		settings.select(settings.routing.manual, false);
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse("https://sms-idp.fairvoice.net/sms-idp/authorize"));
+		assertTrue(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
+	}
+
 }

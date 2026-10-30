@@ -22,7 +22,7 @@ final class FairvoiceLoginCoordinator {
 		CODE_ENTRY, COMPLETE, MANUAL_FALLBACK }
 
 	/** UI intent is separate from authentication state: forms can be submitting. */
-	enum Presentation { NUMBER_ENTRY, CHOICE, HIDDEN, PREPARING, REQUESTING_CODE, PHONE_READY, CODE_READY, SIGNING_IN, COMPLETE, FALLBACK }
+	enum Presentation { ERROR, NUMBER_ENTRY, CHOICE, HIDDEN, PREPARING, REQUESTING_CODE, PHONE_READY, CODE_READY, SIGNING_IN, COMPLETE, FALLBACK }
 	interface PresentationListener {
 		void onPresentationChanged(Presentation presentation, long navigation, long attempt);
 	}
@@ -79,7 +79,10 @@ final class FairvoiceLoginCoordinator {
 
 	boolean initialize(WebView view) {
 		activeView = view;
-		if (settings.hasSelection()) { return false; }
+		if (settings.hasSelection() && !settings.isLoginPending()) { return false; }
+		settings.clearSelection();
+		backend = settings.routing.manual;
+		if (backendNavigationListener != null) { backendNavigationListener.run(); }
 		choosingLogin = true;
 		present(Presentation.CHOICE);
 		return true;
@@ -152,6 +155,7 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	private void fallback() {
+		present(Presentation.ERROR);
 		if (activeView != null) { chooseManualLogin(); return; }
 		automaticLogin = false;
 		state = State.MANUAL_FALLBACK;
@@ -456,6 +460,7 @@ final class FairvoiceLoginCoordinator {
 		if (page == Page.CHT_RETURN && "complete".equals(match)) {
 			// A retained provider session must not silently authenticate a different phone/account.
 			if (automaticLogin && !phoneSubmitted) { fallback(); return true; }
+			settings.markAuthenticated();
 			state = State.COMPLETE;
 			resetAvailable = false;
 			automaticLogin = false;

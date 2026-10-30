@@ -26,17 +26,21 @@ final class RoutedSettingsStore extends BrandedSettingsStore {
 		return hasSelection() ? routing.backend(get("login-backend")) : routing.manual;
 	}
 
+	boolean isLoginPending() { return preferences.getBoolean("login-pending", false); }
+
+	void markAuthenticated() { preferences.edit().putBoolean("login-pending", false).apply(); }
+
 	void select(LoginRouting.Backend backend, boolean automatic) {
 		if (routing.backend(backend.id) != backend || (automatic ? backend.provider == null : backend != routing.manual)) {
 			throw new IllegalArgumentException("Invalid login selection");
 		}
 		preferences.edit().putString("login-backend", backend.id)
-			.putString("login-method", automatic ? "automatic" : "manual")
+			.putString("login-method", automatic ? "automatic" : "manual").putBoolean("login-pending", true)
 			.remove("last-url").remove("last-url-time-ms").apply();
 	}
 
 	void clearSelection() {
-		preferences.edit().remove("login-backend").remove("login-method")
+		preferences.edit().remove("login-backend").remove("login-method").remove("login-pending")
 			.remove("last-url").remove("last-url-time-ms").apply();
 	}
 
@@ -55,10 +59,10 @@ final class RoutedSettingsStore extends BrandedSettingsStore {
 
 	@Override String getLastUrl() {
 		String url = super.getLastUrl();
-		return hasSelection() && isApplicationUrl(url) ? url : null;
+		return hasSelection() && !isLoginPending() && isApplicationUrl(url) ? url : null;
 	}
 
 	@Override void setLastUrl(String url) throws SettingsException {
-		if (hasSelection() && isApplicationUrl(url)) { super.setLastUrl(url); }
+		if (hasSelection() && !isLoginPending() && isApplicationUrl(url)) { super.setLastUrl(url); }
 	}
 }
