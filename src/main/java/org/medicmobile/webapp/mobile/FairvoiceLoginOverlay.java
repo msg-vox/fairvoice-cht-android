@@ -10,8 +10,6 @@ import android.webkit.WebView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.util.Locale;
-
 /** Covers automated login steps while keeping interactive forms accessible. */
 final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.PresentationListener {
 	private static final long TIMEOUT_MS = 30_000;
@@ -59,12 +57,6 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 				break;
 			case CHOICE:
 				show(R.string.fairvoice_login_choice);
-				String region = FairvoicePhoneNumbers.networkRegion(activity);
-				TextView country = activity.findViewById(R.id.fairvoiceLoginCountry);
-				country.setText(region == null
-					? activity.getString(R.string.fairvoice_login_country_unavailable)
-					: activity.getString(R.string.fairvoice_login_country,
-						new Locale("", region).getDisplayCountry(), region));
 				handler.removeCallbacks(timeout);
 				timeoutPending = false;
 				activity.findViewById(R.id.fairvoiceLoginProgress).setVisibility(View.GONE);

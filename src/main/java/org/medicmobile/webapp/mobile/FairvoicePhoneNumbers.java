@@ -18,6 +18,7 @@ final class FairvoicePhoneNumbers {
 
 	static String suggestedRegion(Context context) {
 		String sim = null;
+		String network = null;
 		if (context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION)) {
 			TelephonyManager telephony = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
 			if (telephony != null) {
@@ -25,19 +26,14 @@ final class FairvoicePhoneNumbers {
 				catch (SecurityException | UnsupportedOperationException ignored) { /* use fallback */ }
 			}
 		}
-		return suggestedRegion(sim, networkRegion(context), Locale.getDefault().getCountry());
-	}
-
-	/** Current network country only; SIM and device locale may describe a different country. */
-	static String networkRegion(Context context) {
 		if (context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS)) {
 			TelephonyManager telephony = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
 			if (telephony != null) {
-				try { return supportedRegion(telephony.getNetworkCountryIso()); }
-				catch (SecurityException | UnsupportedOperationException ignored) { /* country unavailable */ }
+				try { network = telephony.getNetworkCountryIso(); }
+				catch (SecurityException | UnsupportedOperationException ignored) { /* use fallback */ }
 			}
 		}
-		return null;
+		return suggestedRegion(sim, network, Locale.getDefault().getCountry());
 	}
 
 	static String suggestedRegion(String sim, String network, String device) {
