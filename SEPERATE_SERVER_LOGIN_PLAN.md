@@ -1,6 +1,39 @@
 # Separate server login plan
 
-Status: proposed for review. This document makes no runtime changes.
+Status: implementation steps 1–5 are complete. Local regression verification is recorded below; deployment/device acceptance remains a rollout prerequisite.
+
+## Implementation record (2026-10-30)
+
+- `src/fairvoice/res/xml/login_routing.xml` owns the three backend origins, login paths, provider labels, authentication origins, calling-code routes and manual destination. The empty shared resource disables routing for other flavors. `LoginRouting` parses and validates an immutable configuration.
+- `FairvoiceLoginCoordinator` now starts with native method selection and a pre-authentication phone state. `FairvoicePhoneNumberFlow` reuses the hint, country picker and editable confirmation before any backend request. Explicit international numbers update the country and require confirmation when it changes. Unsupported numbers stay in the dialog with a manual-login option.
+- `RoutedSettingsStore` persists the backend ID, method and a pending-login flag, never the number or OIDC URLs. Completed sessions restore the selected origin. Interrupted attempts, unknown stored IDs and installations without routing metadata return to native choices. This includes migration from staging. Last-URL caches exclude authentication/logout URLs and are invalidated on selection changes. Activity, WebView URL handling, incoming intents and notification links use the effective backend.
+- Automatic provider detection and clicking share one exact-label rule, allowing Rauthy's `Login: ` wrapper and normalized whitespace. Only one visible, enabled match can be clicked. Missing/ambiguous matches show a recoverable error and navigate to manual login. Automation accepts only configured HTTPS origins and known authentication paths; the native bridge is removed on provider pages.
+- All manual-login actions navigate to the configured Playstore login and invalidate pending phone/SMS/script work. Reset clears the attempt and returns to native choices. The confirmed number is submitted once, after starting SMS retrieval. Reset is the way to change a number after SSO begins, and starts a fresh transaction.
+- Account switching preserves origin-scoped WebView storage. The observed CHT login script honors `login=force`, so new attempts set that cookie on the selected backend. Rauthy authorization requests add `prompt=login` and `max_age=0`, preserving state, nonce and callback parameters. Automatic completion that skips submission of the confirmed phone is rejected. No blanket cookie, WebStorage or offline database deletion is performed.
+
+### Local verification
+
+- Final Fairvoice debug and release JVM suites each passed all 239 tests. The Unbranded regression suite also passed before the final notification change, and the notification regression subsequently passed for both flavors.
+- `make lint flavor=Fairvoice` passed, including PMD, Checkstyle, SpotBugs and Android lint. Existing obsolete SDK guards and the receiver registration overload were corrected without suppressions; the manifest now explicitly preserves its existing lack of RTL support.
+- Eighteen standalone JavaScript matcher scenarios passed using the production Java script-generator method with a stubbed DOM, including multiple labels, missing/duplicate/disabled/hidden matches and quoted/escaped labels. This does not replace real-WebView execution.
+- `compileFairvoiceDebugAndroidTestJavaWithJavac` passed. `LoginProviderScriptTest` executes detection and clicking against multiple providers, absent/duplicate matches, hidden/disabled controls and whitespace variants in a real WebView. It is compiled but has not been executed on a device here.
+- The all-flavor `make test` run passed its lint stages and completed Fairvoice debug/release tests. The remaining flavor matrix was stopped at the user’s request to limit verification to Fairvoice. The run used a temporary Gradle init script to parallelize test classes, without changing repository build settings.
+
+### Deployment observations and outstanding acceptance
+
+Public read-only checks on 2026-10-30 found:
+
+| Check | Observation |
+| --- | --- |
+| Côte `/medic/login` | HTTPS 200; SSO control present |
+| HREDD `/medic/login` | HTTPS 200; SSO control present |
+| Both `/medic/login/oidc/authorize` entry points | Rauthy at `https://auth.fairvoice.net`; each advertised its own `https://<backend>/medic/login/oidc` callback |
+| Public Rauthy page | Advertised both `Fairvoice SMS Cote` and `Fairvoice SMS HREDD` |
+| Playstore | `playstore.fairvoice.net` did not resolve from this environment |
+
+These checks do not establish successful OIDC callback exchange, the live SMS IdP route, SMS compatibility, or account-switch behavior. Further auth-asset requests received HTTP 429, so probing stopped. An attempted browser download also timed out. No phone number was submitted to a server and no SMS was requested.
+
+Before rollout: provision/verify Playstore DNS, HTTPS and ordinary credential login; confirm each provider reaches the configured `https://sms-idp.fairvoice.net` origin; execute all four automatic routes with designated test accounts; verify SMS completion and the returned application/account; exercise existing Rauthy/CHT sessions, account switching, method switching, interruptions, timeouts and network errors. There is no attached Android device/emulator in this environment. Run the new WebView tests with `./gradlew connectedFairvoiceDebugAndroidTest`, and complete the existing applicable device suites. Do not release until this acceptance passes.
 
 ## Required routing
 
@@ -16,11 +49,11 @@ All backend URLs use HTTPS.
 
 “Manual” means choosing the manual login method. Typing a phone number instead of using Android’s phone-number hint is still automatic login and must use the country-code mapping.
 
-## Current implementation and required ordering change
+## Original implementation and required ordering change
 
-`src/fairvoice/res/values/strings.xml` currently sets the backend to `cht-staging.fairvoice.net`. `FairvoiceLoginCoordinator` also hardcodes that host for page classification and reset navigation. Its Rauthy JavaScript selects the first button containing “fairvoice”, which cannot distinguish these providers.
+`src/fairvoice/res/values/strings.xml` originally set the backend to `cht-staging.fairvoice.net`. `FairvoiceLoginCoordinator` also hardcoded that host for page classification and reset navigation. Its Rauthy JavaScript selects the first button containing “fairvoice”, which cannot distinguish these providers.
 
-`FairvoicePhoneNumberFlow` currently requests a number only after the SMS provider’s phone form is reached. That is too late to select the backend that starts the OIDC transaction. Move phone selection and confirmation ahead of backend navigation and Rauthy selection. Reuse the existing phone hint, country picker, normalization and editable confirmation UI.
+`FairvoicePhoneNumberFlow` originally requested a number only after the SMS provider’s phone form is reached. That is too late to select the backend that starts the OIDC transaction. Move phone selection and confirmation ahead of backend navigation and Rauthy selection. Reuse the existing phone hint, country picker, normalization and editable confirmation UI.
 
 `EmbeddedBrowserActivity` captures `settings.getAppUrl()` during creation and uses it when restoring navigation. Routing must update the application’s effective backend, not merely call `WebView.loadUrl` on a different host.
 
