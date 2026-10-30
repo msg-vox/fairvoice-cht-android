@@ -7,7 +7,6 @@ import static org.medicmobile.webapp.mobile.MedicLog.trace;
 
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
@@ -55,21 +54,19 @@ public class RequestLocationPermissionActivity extends FragmentActivity {
 				return;
 			}
 
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-				boolean rationalFineLocation = !shouldShowRequestPermissionRationale(ACCESS_FINE_LOCATION);
-				boolean rationalCoarseLocation = !shouldShowRequestPermissionRationale(ACCESS_COARSE_LOCATION);
+			boolean rationalFineLocation = !shouldShowRequestPermissionRationale(ACCESS_FINE_LOCATION);
+			boolean rationalCoarseLocation = !shouldShowRequestPermissionRationale(ACCESS_COARSE_LOCATION);
 
-				if (rationalFineLocation || rationalCoarseLocation) {
-					trace(
-						this,
-						"RequestLocationPermissionActivity :: User rejected all location permissions twice or has selected \"never ask again\"." +
-							" Sending user to the app's setting to manually grant the permission."
-					);
-					Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-					intent.setData(Uri.fromParts("package", getPackageName(), null));
-					this.appSettingsLauncher.launch(intent);
-					return;
-				}
+			if (rationalFineLocation || rationalCoarseLocation) {
+				trace(
+					this,
+					"RequestLocationPermissionActivity :: User rejected all location permissions twice or has selected \"never ask again\"." +
+						" Sending user to the app's setting to manually grant the permission."
+				);
+				Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+				intent.setData(Uri.fromParts("package", getPackageName(), null));
+				this.appSettingsLauncher.launch(intent);
+				return;
 			}
 
 			trace(this, "RequestLocationPermissionActivity :: User rejected location permission.");

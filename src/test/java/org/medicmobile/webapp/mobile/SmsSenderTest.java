@@ -21,7 +21,6 @@ import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
 import android.telephony.SmsManager;
 
 import androidx.core.content.ContextCompat;
@@ -40,7 +39,6 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
-import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -78,21 +76,6 @@ public class SmsSenderTest {
 		smsSender = SmsSender.createInstance(parentMock);
 	}
 
-	/**
-	 * Robolectric no longer emulates SDK < 23, so tests covering the pre-M code
-	 * path have to force SDK_INT instead
-	 * of using {@code @Config(sdk = 22)}.
-	 */
-	private void withSdkInt(int sdkInt, Runnable body) {
-		int originalSdkInt = Build.VERSION.SDK_INT;
-		ReflectionHelpers.setStaticField(Build.VERSION.class, "SDK_INT", sdkInt);
-		try {
-			body.run();
-		} finally {
-			ReflectionHelpers.setStaticField(Build.VERSION.class, "SDK_INT", originalSdkInt);
-		}
-	}
-
 	@Test
 	public void createInstance() {
 		assertEquals(SmsSender.class, smsSender.getClass());
@@ -102,11 +85,6 @@ public class SmsSenderTest {
 	@Config(sdk = 30)
 	public void createInstance_RSmsSender() {
 		assertEquals(SmsSender.RSmsSender.class, smsSender.getClass());
-	}
-
-	@Test
-	public void createInstance_LSmsSender() {
-		withSdkInt(22, () -> assertEquals(SmsSender.LSmsSender.class, SmsSender.createInstance(parentMock).getClass()));
 	}
 
 	@Test
@@ -154,43 +132,6 @@ public class SmsSenderTest {
 			//> GIVEN
 			contextCompatMock.when(() -> ContextCompat.checkSelfPermission(eq(parentMock), eq(SEND_SMS))).thenReturn(PERMISSION_GRANTED);
 			int expectedBroadcastFlags = FLAG_ONE_SHOT | FLAG_IMMUTABLE;
-			mockGetBroadcast(pendingIntentMock, expectedBroadcastFlags);
-			smsManagerStaticMock.when(SmsManager::getDefault).thenReturn(smsManager);
-			Sms sms = new Sms("id-123", "+12234556543", "some content");
-			ArrayList<String> expectedParts = new ArrayList<>(Arrays.asList("some", "content"));
-			when(smsManager.divideMessage(eq(sms.getContent()))).thenReturn(expectedParts);
-
-			//> WHEN
-			smsSender.send(sms);
-
-			//> THEN
-			assertSendMultipartTextMessage(sms, expectedParts);
-
-			pendingIntentMock.verify(() -> PendingIntent.getBroadcast(
-				eq(parentMock),
-				eq(0),
-				broadcastIntentArg.capture(),
-				eq(expectedBroadcastFlags)
-			), times(4));
-
-			List<Intent> allIntents = broadcastIntentArg.getAllValues();
-			assertEquals(4, allIntents.size());
-			assertBroadcastIntents(sms, SENDING_REPORT, allIntents.get(0), allIntents.get(1));
-			assertBroadcastIntents(sms, DELIVERY_REPORT, allIntents.get(2), allIntents.get(3));
-		}
-	}
-
-	@Test
-	public void send_withPermissions_sendsMultipartTextMessage_LSmsSender() {
-		try (
-			MockedStatic<ContextCompat> contextCompatMock = mockStatic(ContextCompat.class);
-			MockedStatic<SmsManager> smsManagerStaticMock = mockStatic(SmsManager.class);
-			MockedStatic<PendingIntent> pendingIntentMock = mockStatic(PendingIntent.class)
-		) {
-			//> GIVEN
-			withSdkInt(22, () -> smsSender = SmsSender.createInstance(parentMock));
-			contextCompatMock.when(() -> ContextCompat.checkSelfPermission(eq(parentMock), eq(SEND_SMS))).thenReturn(PERMISSION_GRANTED);
-			int expectedBroadcastFlags = FLAG_ONE_SHOT;
 			mockGetBroadcast(pendingIntentMock, expectedBroadcastFlags);
 			smsManagerStaticMock.when(SmsManager::getDefault).thenReturn(smsManager);
 			Sms sms = new Sms("id-123", "+12234556543", "some content");

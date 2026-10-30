@@ -77,9 +77,7 @@ class SmsSender {
 	}
 
 	public static SmsSender createInstance(EmbeddedBrowserActivity parent) {
-		if(Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-			return new LSmsSender(parent);
-		} else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
 			return new RSmsSender(parent);
 		}
 		return new SmsSender(parent);
@@ -109,7 +107,6 @@ class SmsSender {
 		return parent.getSystemService(android.telephony.SmsManager.class);
 	}
 
-	@TargetApi(23)
 	protected int getBroadcastFlags() {
 		return FLAG_ONE_SHOT | FLAG_IMMUTABLE;
 	}
@@ -117,7 +114,6 @@ class SmsSender {
 	/**
 	 * @see <a href="https://developer.android.com/reference/android/telephony/SmsMessage#createFromPdu(byte[])">createFromPdu(byte[])</a>
 	 */
-	@TargetApi(23)
 	protected SmsMessage createFromPdu(Intent intent) {
 		byte[] pdu = intent.getByteArrayExtra("pdu");
 		String format = intent.getStringExtra("format");
@@ -354,20 +350,6 @@ class SmsSender {
 
 		protected SmsManager getManager(){
 			return SmsManager.getDefault();
-		}
-	}
-
-	static class LSmsSender extends RSmsSender {
-		LSmsSender(EmbeddedBrowserActivity parent) {
-			super(parent);
-		}
-
-		protected int getBroadcastFlags() {
-			return FLAG_ONE_SHOT;
-		}
-
-		protected SmsMessage createFromPdu(Intent intent) {
-			return SmsMessage.createFromPdu(intent.getByteArrayExtra("pdu"));
 		}
 	}
 

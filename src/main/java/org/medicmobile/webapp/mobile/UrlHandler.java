@@ -17,7 +17,6 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-import androidx.annotation.RequiresApi;
 import androidx.browser.customtabs.CustomTabsIntent;
 
 public class UrlHandler extends WebViewClient {
@@ -161,7 +160,6 @@ public class UrlHandler extends WebViewClient {
 		processError(view, errorCode, description);
 	}
 
-	@RequiresApi(23)
 	@Override
 	public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
 		String failingUrl = request.getUrl().toString();

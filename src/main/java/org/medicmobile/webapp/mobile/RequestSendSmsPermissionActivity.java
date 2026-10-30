@@ -6,7 +6,6 @@ import static org.medicmobile.webapp.mobile.MedicLog.trace;
 
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
@@ -29,7 +28,7 @@ public class RequestSendSmsPermissionActivity extends FragmentActivity {
 				return;
 			}
 
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !shouldShowRequestPermissionRationale(SEND_SMS)) {
+			if (!shouldShowRequestPermissionRationale(SEND_SMS)) {
 				trace(
 					this,
 					"RequestSendSmsPermissionActivity :: User rejected Send SMS permission twice or has selected \"never ask again\"." +
