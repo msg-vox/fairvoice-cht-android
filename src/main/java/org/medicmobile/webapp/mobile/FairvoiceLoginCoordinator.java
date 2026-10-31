@@ -78,6 +78,10 @@ final class FairvoiceLoginCoordinator {
 				"+',allButtons='+document.querySelectorAll('button').length+',frames='+document.querySelectorAll('iframe').length" +
 				"+',scripts='+document.scripts.length+',bodyChildren='+(document.body?document.body.children.length:0)" +
 				"+',providerTemplate='+(document.getElementById('tpl_auth_providers')?1:0)" +
+				"+',browserError='+(document.documentURI.indexOf('chrome-error:')==0?1:0)" +
+				"+',preformatted='+(document.querySelector('pre')?1:0)" +
+				"+',rauthyTitle='+(document.title=='Rauthy'?1:0)" +
+				"+',networkError='+((document.body&&document.body.textContent.match(/net::(ERR_[A-Z_]+)/))||['','none'])[1]" +
 				"+',ready='+(document.readyState=='complete'?'complete':document.readyState=='interactive'?'interactive':'loading')") + ";" +
 			(click ? "matches[0].click();return 'clicked'})()" : "return 'rauthy'})()");
 	}
@@ -294,7 +298,7 @@ final class FairvoiceLoginCoordinator {
 				view.postDelayed(() -> probe(view, url, page, navigation, attempt, count + 1), PROBE_INTERVAL_MS);
 			} else if (state != State.COMPLETE) {
 				String diagnostic = match.matches("missing:buttons=[0-9]+,exact=[0-9]+,disabled=[0-9]+,hidden=[0-9]+,eligible=[0-9]+"
-					+ ",allButtons=[0-9]+,frames=[0-9]+,scripts=[0-9]+,bodyChildren=[0-9]+,providerTemplate=[01],ready=(complete|interactive|loading)")
+					+ ",allButtons=[0-9]+,frames=[0-9]+,scripts=[0-9]+,bodyChildren=[0-9]+,providerTemplate=[01],browserError=[01],preformatted=[01],rauthyTitle=[01],networkError=(none|ERR_[A-Z_]+),ready=(complete|interactive|loading)")
 					|| match.matches("login|complete|phone|code|error|rauthy") ? match : "unrecognized";
 				log(this, "Fairvoice login: expected page element unavailable; page=%s state=%s backend=%s result=%s",
 					page, state, backend.id, diagnostic);

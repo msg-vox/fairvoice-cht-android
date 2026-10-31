@@ -113,7 +113,7 @@ public class LoginProviderScriptTest {
 		page(button("Login: Fairvoice SMS", "") + button(name, "disabled")
 			+ button(name, "style='display:none'"));
 		assertEquals("\"missing:buttons=3,exact=2,disabled=1,hidden=1,eligible=0," +
-			"allButtons=3,frames=0,scripts=0,bodyChildren=3,providerTemplate=0,ready=complete\"",
+			"allButtons=3,frames=0,scripts=0,bodyChildren=3,providerTemplate=0,browserError=0,preformatted=0,rauthyTitle=0,networkError=none,ready=complete\"",
 			evaluate(coordinator.providerScript(false)));
 	}
 }
