@@ -74,10 +74,13 @@ public class UrlHandler extends WebViewClient {
 			if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.isAutomaticLogin()
 				&& "/auth/v1/oidc/authorize".equals(uri.getPath())
 				&& !"login".equals(uri.getQueryParameter("prompt"))) {
+				// Android getQueryParameters treats form-encoded + spaces as literal plus signs.
+				// Normalize those spaces before decoding; encoded literal plus (%2B) stays intact.
+				Uri formUri = uri.buildUpon().encodedQuery(uri.getEncodedQuery().replace("+", "%20")).build();
 				Uri.Builder fresh = uri.buildUpon().clearQuery();
 				for (String key : uri.getQueryParameterNames()) {
 					if (!"prompt".equals(key) && !"max_age".equals(key)) {
-						for (String value : uri.getQueryParameters(key)) { fresh.appendQueryParameter(key, value); }
+						for (String value : formUri.getQueryParameters(key)) { fresh.appendQueryParameter(key, value); }
 					}
 				}
 				view.loadUrl(fresh.appendQueryParameter("prompt", "login").appendQueryParameter("max_age", "0").build().toString());

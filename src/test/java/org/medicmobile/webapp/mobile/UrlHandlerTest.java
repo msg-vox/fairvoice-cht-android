@@ -217,7 +217,8 @@ public class UrlHandlerTest {
 		handler = new UrlHandler(parentActivity, settings, coordinator);
 		Uri authorize = Uri.parse("https://auth.fairvoice.net/auth/v1/oidc/authorize")
 			.buildUpon().appendQueryParameter("redirect_uri", "https://hredd.fairvoice.net/medic/login/oidc")
-			.appendQueryParameter("state", "unchanged-state").appendQueryParameter("prompt", "none").build();
+			.appendQueryParameter("state", "unchanged+state").appendQueryParameter("prompt", "none").build();
+		authorize = Uri.parse(authorize.toString() + "&scope=openid+email&scope=profile%20email");
 		when(webResourceRequest.getUrl()).thenReturn(authorize);
 		assertTrue(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
 		verify(parentActivity).setNativeBridgeEnabled(false);
@@ -226,7 +227,8 @@ public class UrlHandlerTest {
 		Uri fresh = Uri.parse(navigation.getValue());
 		assertEquals("login", fresh.getQueryParameter("prompt"));
 		assertEquals("0", fresh.getQueryParameter("max_age"));
-		assertEquals("unchanged-state", fresh.getQueryParameter("state"));
+		assertEquals("unchanged+state", fresh.getQueryParameter("state"));
+		assertEquals(java.util.Arrays.asList("openid email", "profile email"), fresh.getQueryParameters("scope"));
 		assertEquals("https://hredd.fairvoice.net/medic/login/oidc", fresh.getQueryParameter("redirect_uri"));
 		when(webResourceRequest.getUrl()).thenReturn(fresh);
 		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
