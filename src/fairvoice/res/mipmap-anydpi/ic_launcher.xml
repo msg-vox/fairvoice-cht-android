@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matches fairvoice_users/priv/static/images/favicon.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="48dp"
+  android:height="48dp"
+  android:viewportWidth="32"
+  android:viewportHeight="32">
+  <path
+    android:fillColor="#001B6E"
+    android:pathData="M6,0 H26 A6,6 0,0 1,32 6 V26 A6,6 0,0 1,26 32 H6 A6,6 0,0 1,0 26 V6 A6,6 0,0 1,6 0 Z" />
+  <path
+    android:fillColor="#FFFFFF"
+    android:pathData="M10,7 h14 v4 H14 v4 h8 v4 h-8 v7 h-4 Z" />
+  <path
+    android:fillColor="#0FC0FC"
+    android:pathData="M0,29 h11 v3 H0 Z" />
+  <path
+    android:fillColor="#FF8000"
+    android:pathData="M11,29 h10 v3 H11 Z" />
+  <path
+    android:fillColor="#FF4571"
+    android:pathData="M21,29 h11 v3 H21 Z" />
+</vector>
