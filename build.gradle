@@ -477,7 +477,7 @@ android {
 
     fairvoice {
       dimension = 'brand'
-      applicationId = 'org.medicmobile.webapp.mobile.fairvoice'
+      applicationId = 'com.msgvox.mobile.fairvoice'
     }
   }
 
