@@ -76,24 +76,24 @@ repositories {
 }
 
 def getVersionCode = {
-  int versionCode = 2
-  if (System.env.CI == 'true' && System.env.RELEASE_VERSION && System.env.RELEASE_VERSION.startsWith('v')) {
-    def versionParts = System.env.RELEASE_VERSION.split(/[^0-9]+/)
+  long versionCode = -1
+  if (System.env.RELEASE_VERSION) {
+    // vX.Y.Z-fv-N: X.Y.Z and 'fv' are ignored, N is the version code.
+    def versionMatch = System.env.RELEASE_VERSION =~ /^v\d+\.\d+\.\d+-fv-(\d+)$/
 
-    if (versionParts.length != 4 && versionParts.length != 5)
-      throw new RuntimeException("Unexpected version number - should be of formatted as 'v1.2.3' or 'v1.2.3-alpha.4', but was: $System.env.RELEASE_VERSION")
+    // Don't call versionMatch.matches() first: it consumes the matcher and drops the capture group.
+    if (!versionMatch.find())
+      throw new RuntimeException("Unexpected version number - expected 'vX.Y.Z-fv-N', but was: $System.env.RELEASE_VERSION")
 
-    versionParts = versionParts.drop(1).collect { Integer.parseInt(it) }
-    int alphaPart = versionParts.size() == 4 ? versionParts[3] : 99
+    def fvPart = new BigInteger(versionMatch[0][1])
 
-    if (versionParts[1] > 99 || versionParts[2] > 99 || alphaPart > 99)
-      throw new RuntimeException('Version part greater than 99 not allowed.')
+    // Google Play caps version codes at 2100000000, and the ABI digit is appended as * 10 + 0/1.
+    if (fvPart > 2100000000L)
+      throw new RuntimeException('fv version part too large: version code would exceed the Google Play limit.')
 
-    versionCode = (100 * 100 * 100 * versionParts[0]) + (100 * 100 * versionParts[1]) + (100 * versionParts[2]) + alphaPart
-    if (versionCode > 2100000000 / 10)
-      throw new RuntimeException('versionCode bigger than max allowed by Google Play.')
+    versionCode = fvPart.longValue()
   }
-  return versionCode * 10
+  return (int) versionCode
 }
 
 def getVersionName = {
@@ -146,14 +146,14 @@ android {
   }
 
   applicationVariants.all { variant ->
-    buildConfigField "String",  "LOG_TAG", '"MedicMobile"'
+    buildConfigField "String",  "LOG_TAG", '"Fairvoice"'
     buildConfigField "Long",    "TTL_LAST_URL", '24l * 60 * 60 * 1000'  // 24 hs max time last URL loaded is remembered
 
     // Every APK requires a unique version code.
     // So when compiling multiple APKS for the different ABIs, use the first digit
     variant.outputs.each { output ->
-      def versionAugmentation = (output.getFilter(com.android.build.OutputFile.ABI) == 'arm64-v8a') ? 1 : 0
-      output.versionCodeOverride = variant.versionCode * 10 + versionAugmentation
+//      def versionAugmentation = (output.getFilter(com.android.build.OutputFile.ABI) == 'arm64-v8a') ? 1 : 0
+      output.versionCodeOverride = variant.versionCode
     }
   }
 
