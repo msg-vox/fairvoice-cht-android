@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@+id/fairvoiceLoginOverlay"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="?android:attr/colorBackground"
+  android:clickable="true"
+  android:focusable="true"
+  android:focusableInTouchMode="true"
+  android:gravity="center"
+  android:orientation="vertical"
+  android:padding="24dp"
+  android:visibility="gone"
+  tools:ignore="Overdraw">
+  <!-- The opaque background intentionally covers the live WebView beneath it. -->
+
+  <Space
+    android:layout_width="1dp"
+    android:layout_height="0dp"
+    android:layout_weight="1" />
+
+  <ImageView
+    android:layout_width="96dp"
+    android:layout_height="96dp"
+    android:layout_gravity="center_horizontal"
+    android:importantForAccessibility="no"
+    android:src="@mipmap/ic_launcher" />
+
+  <ProgressBar
+    android:id="@+id/fairvoiceLoginProgress"
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:layout_marginTop="24dp"
+    android:importantForAccessibility="no"
+    android:indeterminate="true" />
+
+  <TextView
+    android:id="@+id/fairvoiceLoginStatus"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="24dp"
+    android:accessibilityLiveRegion="polite"
+    android:gravity="center"
+    android:textAppearance="?android:attr/textAppearanceMedium" />
+
+  <LinearLayout
+    android:id="@+id/fairvoiceLoginChoices"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:visibility="gone">
+    <Button
+      android:id="@+id/fairvoiceLoginAutomatic"
+      android:layout_width="match_parent"
+      android:layout_height="64dp"
+      android:layout_marginTop="24dp"
+      android:backgroundTint="?android:attr/colorAccent"
+      android:textColor="@android:color/white"
+      android:textSize="20sp"
+      android:text="@string/fairvoice_login_automatic"
+      android:textAllCaps="false" />
+    <Button
+      android:id="@+id/fairvoiceLoginChoiceManual"
+      style="?android:attr/borderlessButtonStyle"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="12dp"
+      android:minHeight="48dp"
+      android:textSize="14sp"
+      android:text="@string/fairvoice_login_choice_manual"
+      android:textAllCaps="false" />
+  </LinearLayout>
+
+  <Button
+    android:id="@+id/fairvoiceLoginManual"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="24dp"
+    android:text="@string/fairvoice_login_manual"
+    android:textAllCaps="false" />
+  <Space
+    android:layout_width="1dp"
+    android:layout_height="0dp"
+    android:layout_weight="2" />
+</LinearLayout>
