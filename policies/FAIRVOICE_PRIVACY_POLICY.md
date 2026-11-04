@@ -46,7 +46,7 @@ These answers may include sensitive information about your health, finances, or 
 
 How responses relate to identifiable people differs by project:
 
-- **India NAPP/HREDD:** project partners cannot link an individual farmer’s responses to that farmer’s name, phone number, or account. The community researcher conducting the survey—the app user—is identifiable.
+- **India NAPP/HREDD:** project partners cannot link an individual farmer’s responses to the farmer. The community researcher conducting the survey—the app user—is identifiable.
 - **Côte d’Ivoire:** users complete surveys about themselves, and the app user can be identified in connection with their responses.
 
 **Location.** If you grant location permission, Fairvoice collects your device’s location at the start and end of each survey. Depending on your device settings, this may be approximate or precise location.
@@ -66,15 +66,19 @@ Information is used to:
 - maintain, secure, and troubleshoot Fairvoice; and
 - respond to support enquiries and privacy requests.
 
+**India NAPP/HREDD survey results.** Fairtrade Foundation uses survey answers for educational and promotional work, communications, fundraising, and commercial purposes to increase awareness and support for Fairtrade's work. This includes potential use of survey results by its commercial partners, subject to the differences in identifiability described above.
+
 Location is used for fraud detection. Backend checks may flag responses after collection; they do not restrict user accounts. Location is excluded from survey data exported to project partners.
 
 **You can complete surveys without granting location permission.**
 
-We do not sell personal information or use it for advertising or marketing. The hosted application does not use third-party analytics, crash-reporting, or tracking services.
+We do not sell personal information. Msg-vox Ltd does not use personal information for its own advertising or marketing. Fairtrade Foundation's uses of India NAPP/HREDD survey results, including promotional and commercial purposes, are described above. The hosted application does not use third-party analytics, crash-reporting, or tracking services.
 
 ## Who can access information?
 
-Fairtrade International can access survey results from both deployments. Fairtrade Africa can access Côte d’Ivoire results, and Fairtrade/NAPP can access India results, subject to the differences in identifiability described above.
+Fairtrade Foundation can access survey results from both deployments. Fairtrade Africa can access Côte d’Ivoire results, and Fairtrade/NAPP can access India results, subject to the differences in identifiability described above.
+
+Fairtrade Foundation may also share India NAPP/HREDD survey results with commercial partners for the educational, promotional, communications, fundraising, and commercial purposes described above. This refers to survey results, rather than access to app accounts, authentication information, or survey location data.
 
 Authorised Msg-vox Ltd staff may access information as necessary to operate, support, and secure Fairvoice on the controllers’ instructions.
 
