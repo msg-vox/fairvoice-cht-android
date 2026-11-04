@@ -93,9 +93,19 @@ Clearing app storage or uninstalling Fairvoice does not delete information alrea
 
 ## How long information is kept
 
-Survey responses are retained for the duration of the project survey. They are deleted **three months after the project survey closes**.
+We keep information for the periods below, unless it is deleted earlier following a privacy request:
+
+- **Survey responses and demographics:** survey answers, including any age range and gender provided, are retained for the duration of the project survey and deleted **three months after the project survey closes**.
+- **Location and fraud-detection records:** survey location data and any associated fraud-detection flags are deleted with the related survey responses, **three months after the project survey closes**.
+- **Account information and phone numbers:** account records and phone numbers are kept while project access is needed and deleted **within three months after that access ends**, including when the project closes.
+- **Authentication information:** verification codes expire after use or at the end of their validity period and are removed from active authentication records **within 24 hours**. Session credentials are kept until they expire or are revoked. Authentication event logs follow the technical-log retention period below.
+- **Technical and diagnostic information:** connection, application, server, and authentication event logs, including any IP addresses and app, device, operating-system, or network information they contain, are kept for **up to 90 days**.
+- **Support information:** support correspondence and privacy-request records are kept for **12 months after the enquiry or request is resolved**.
+- **Information on your device:** cookies, web storage, and local app settings remain until they expire, are cleared by the app, or you clear the app's storage or uninstall it. Offline survey information may remain on your device until app storage is cleared or the app is uninstalled.
 
 Encrypted data backups are removed **one month after the project survey data deletion**. Deleted information may remain in those backups until they are removed.
+
+For other categories of information, deleted records are removed from encrypted backups **within one month of deletion from active systems**.
 
 The current release does not use an optional extended-retention arrangement for survey responses.
 
