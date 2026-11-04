@@ -103,7 +103,7 @@ We keep information for the periods below, unless it is deleted earlier followin
 - **Support information:** support correspondence and privacy-request records are kept for **12 months after the enquiry or request is resolved**.
 - **Information on your device:** cookies, web storage, and local app settings remain until they expire, are cleared by the app, or you clear the app's storage or uninstall it. Offline survey information may remain on your device until app storage is cleared or the app is uninstalled.
 
-Deleted records are removed from encrypted backups **within one month of deletion from active systems**, including when information is deleted following an individual request. For the scheduled project survey deletion, encrypted data backups are removed **one month after the project survey data deletion**. Until then, backup copies are kept isolated from routine use. If a backup is restored, we reapply completed deletion requests before using the restored information.
+Deleted records are removed from encrypted backups **90 days after deletion from active systems**, including scheduled project survey deletion and deletion following an individual request. Until then, backup copies are kept isolated from routine use. If a backup is restored, we reapply completed deletion requests before using the restored information.
 
 The current release does not use an optional extended-retention arrangement for survey responses.
 
@@ -123,7 +123,7 @@ Deleting a community researcher's account does not automatically delete informat
 
 **Limited retention after a request.** We keep a minimal record of your request and its outcome for **12 months after resolution** to document how it was handled. Technical or authentication logs needed for security and fraud investigation may remain for the remainder of their **90-day retention period**, with access restricted to that purpose. If specific information must be kept to meet a legal obligation or resolve a legal claim, we retain only what is necessary for that purpose and delete it when that need ends. We will explain any such retention and its expected duration or deletion criteria when responding to your request, unless legally prohibited from doing so.
 
-Deleted information may remain in isolated encrypted backups for **up to one month after deletion from active systems**, as described above. Deletion from our servers does not clear copies already stored on your device; you can remove those by clearing app storage or uninstalling Fairvoice.
+Deleted information is removed from isolated encrypted backups **90 days after deletion from active systems**, as described above. Deletion from our servers does not clear copies already stored on your device; you can remove those by clearing app storage or uninstalling Fairvoice.
 
 Depending on applicable law and the circumstances of processing, you may also have rights to object to processing, restrict processing, withdraw consent where processing relies on consent, or complain to a relevant data protection authority.
 
