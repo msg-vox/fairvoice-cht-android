@@ -29,7 +29,20 @@ Your Program Officer is your primary contact for questions about your project an
 
 **Account and authentication information.** Project partners provision user accounts. Fairvoice handles account information, phone numbers, and authentication information to enable access. Phone-number login uses SMS verification codes, and the phone number’s country code helps select the appropriate deployment.
 
-**Survey responses.** Fairvoice collects survey answers. Surveys may also ask for an optional age range and optional gender. You may leave these demographic questions unanswered.
+**Survey responses.** Fairvoice collects the answers you submit, including selected options and written feedback. Depending on the project and the questions answered, these cover:
+
+- **Work and livelihoods:** work roles, employment conditions, housing, working hours, gender-related inequalities, childcare, and pregnancy or breastfeeding support at work.
+- **Health and safety:** workplace health challenges, pesticide exposure, injury risks, protective equipment, access to healthcare and clean drinking water, and support needed to address these concerns.
+- **Household financial circumstances:** difficulties with wages, household expenses, medical or education costs, debt and loan repayments, and financial support needs.
+- **Worker voice and representation:** barriers to raising concerns, reporting unfair treatment, participating in workplace decisions, and obtaining representation or support.
+- **Environmental concerns:** water availability, biodiversity, pesticide use, and the effects of changing weather on work.
+- **Project participation and feedback:** experiences of research and training, motivations, skills, time-commitment preferences, how project information is used, and feedback on Fairvoice and future activities.
+
+These answers may include sensitive information about your health, finances, or working circumstances. Questions about challenges affecting particular groups record your views about those groups; they do not necessarily describe your own circumstances.
+
+**Demographics.** The India HREDD survey asks for an optional age range, gender, and work role. These questions may be left unanswered. The separate community researcher profile asks for age in years and a gender selection; both fields are required to complete that form, but the gender options include “Prefer not to say”.
+
+**Survey identifiers.** Forms also record submission identifiers and the logged-in researcher's contact identifier; some forms include task references and a device-identifier field. These support linking submissions to the relevant researcher and survey activity.
 
 How responses relate to identifiable people differs by project:
 
@@ -95,7 +108,7 @@ Clearing app storage or uninstalling Fairvoice does not delete information alrea
 
 We keep information for the periods below, unless it is deleted earlier following a privacy request:
 
-- **Survey responses and demographics:** survey answers, including any age range and gender provided, are retained for the duration of the project survey and deleted **three months after the project survey closes**.
+- **Survey responses and demographics:** survey answers and associated survey identifiers, including any age, age range, gender, and work role provided, are retained for the duration of the project survey and deleted **three months after the project survey closes**.
 - **Location and fraud-detection records:** survey location data and any associated fraud-detection flags are deleted with the related survey responses, **three months after the project survey closes**.
 - **Account information and phone numbers:** account records and phone numbers are kept while project access is needed and deleted **within three months after that access ends**, including when the project closes.
 - **Authentication information:** verification codes expire after use or at the end of their validity period and are removed from active authentication records **within 24 hours**. Session credentials are kept until they expire or are revoked. Authentication event logs follow the technical-log retention period below.
@@ -127,7 +140,7 @@ Deleted information is removed from isolated encrypted backups **90 days after d
 
 Depending on applicable law and the circumstances of processing, you may also have rights to object to processing, restrict processing, withdraw consent where processing relies on consent, or complain to a relevant data protection authority.
 
-Providing age range and gender is optional. You can deny location permission and still complete surveys, and you can manage notification permission in your device settings.
+The India HREDD survey's age range, gender, and work-role questions are optional. The community researcher profile requires age in years and a gender selection, with “Prefer not to say” available for gender. You can deny location permission and still complete surveys, and you can manage notification permission in your device settings.
 
 ## Children
 
