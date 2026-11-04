@@ -17,7 +17,7 @@ Email: **support@msg-vox.com**
 
 The project partners act as **data controllers**, determining the purposes and means of processing project information:
 
-- **Fairtrade International**, for both deployments;
+- **Fairtrade Foundation**, for both deployments;
 - **Fairtrade Africa**, for the Côte d’Ivoire deployment; and
 - **Fairtrade/NAPP**, for the India deployment.
 
