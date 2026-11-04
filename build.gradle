@@ -76,7 +76,7 @@ repositories {
 }
 
 def getVersionCode = {
-  long versionCode = -1
+  long versionCode = 1
   if (System.env.RELEASE_VERSION) {
     // vX.Y.Z-fv-N: X.Y.Z and 'fv' are ignored, N is the version code.
     def versionMatch = System.env.RELEASE_VERSION =~ /^v\d+\.\d+\.\d+-fv-(\d+)$/
