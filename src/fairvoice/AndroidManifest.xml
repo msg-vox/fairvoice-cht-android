@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+
+  <application>
+    <activity android:name="AppUrlIntentActivity"
+      android:launchMode="singleInstance"
+      android:exported="true">
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+
+        <data android:scheme="https" android:host="cote.fairvoice.net" android:pathPattern=".*"/>
+        <data android:scheme="https" android:host="hredd.fairvoice.net" android:pathPattern=".*"/>
+        <data android:scheme="https" android:host="playstore.fairvoice.net" android:pathPattern=".*"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
