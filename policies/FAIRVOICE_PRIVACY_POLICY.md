@@ -13,7 +13,7 @@ Shoreham-by-Sea
 BN43 5JG  
 United Kingdom
 
-Email: **support@msg-vox.com**
+Email: **[support@msg-vox.com](mailto:support@msg-vox.com)**
 
 The project partners act as **data controllers**, determining the purposes and means of processing project information:
 
@@ -150,7 +150,7 @@ The India HREDD survey's age range, gender, and work-role questions are optional
 
 Fairvoice is intended for adults aged **18 and over**. It is not intended for use by children, and its surveys are not intended to collect information about children.
 
-If you believe information about a child has been submitted, contact your Program Officer or **support@msg-vox.com**.
+If you believe information about a child has been submitted, contact your Program Officer or **[support@msg-vox.com](mailto:support@msg-vox.com)**.
 
 ## Changes to this policy
 
@@ -161,5 +161,5 @@ We may update this policy when Fairvoice or its data practices change. We will u
 For privacy questions or assistance, contact your Program Officer or:
 
 **Msg-vox Ltd**  
-**support@msg-vox.com**  
+**[support@msg-vox.com](mailto:support@msg-vox.com)**  
 3 Hancock Way, Shoreham-by-Sea, BN43 5JG, United Kingdom
