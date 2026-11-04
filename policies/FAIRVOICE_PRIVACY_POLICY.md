@@ -103,9 +103,7 @@ We keep information for the periods below, unless it is deleted earlier followin
 - **Support information:** support correspondence and privacy-request records are kept for **12 months after the enquiry or request is resolved**.
 - **Information on your device:** cookies, web storage, and local app settings remain until they expire, are cleared by the app, or you clear the app's storage or uninstall it. Offline survey information may remain on your device until app storage is cleared or the app is uninstalled.
 
-Encrypted data backups are removed **one month after the project survey data deletion**. Deleted information may remain in those backups until they are removed.
-
-For other categories of information, deleted records are removed from encrypted backups **within one month of deletion from active systems**.
+Deleted records are removed from encrypted backups **within one month of deletion from active systems**, including when information is deleted following an individual request. For the scheduled project survey deletion, encrypted data backups are removed **one month after the project survey data deletion**. Until then, backup copies are kept isolated from routine use. If a backup is restored, we reapply completed deletion requests before using the restored information.
 
 The current release does not use an optional extended-retention arrangement for survey responses.
 
@@ -115,9 +113,17 @@ Fairvoice uses HTTPS for connections to its configured application and authentic
 
 ## Your privacy rights and choices
 
-You can request access to, correction of, or deletion of your account or personal information by contacting your **Program Officer**, who is known to you outside the application.
+You can request access to, correction of, or deletion of your account or personal information by contacting your **Program Officer**, who is known to you outside the application, or by emailing **[support@msg-vox.com](mailto:support@msg-vox.com)** directly. You do not need to contact your Program Officer before emailing us, and you can make a request without logging in to Fairvoice.
 
-You may also email **support@msg-vox.com** for help directing your request to the appropriate project partner. We may need to verify your identity before acting on a request.
+For a deletion request, tell us that you want to delete your Fairvoice account or particular personal information, and provide your project and the phone number or username used for your account. Do not send passwords or SMS verification codes. We may ask for additional information needed to verify your identity and locate the relevant records. Msg-vox Ltd will coordinate the request with the responsible project partner.
+
+**What account deletion covers.** Once your request is verified and approved by the responsible project partner, we delete your account, phone number, authentication credentials, and associated personal information from active systems, including survey responses, demographics, location, and fraud-detection records linked to you, subject to the limited exceptions below. Account deletion ends your access to Fairvoice; it does not simply disable or freeze your account. We aim to complete deletion **within 30 days of verifying your request** and will tell you when it is complete or explain any delay.
+
+Deleting a community researcher's account does not automatically delete information about other people that the researcher collected on their behalf. We assess that information separately with the responsible project partner. Survey results that have already been irreversibly anonymised and can no longer be linked to you may be retained.
+
+**Limited retention after a request.** We keep a minimal record of your request and its outcome for **12 months after resolution** to document how it was handled. Technical or authentication logs needed for security and fraud investigation may remain for the remainder of their **90-day retention period**, with access restricted to that purpose. If specific information must be kept to meet a legal obligation or resolve a legal claim, we retain only what is necessary for that purpose and delete it when that need ends. We will explain any such retention and its expected duration or deletion criteria when responding to your request, unless legally prohibited from doing so.
+
+Deleted information may remain in isolated encrypted backups for **up to one month after deletion from active systems**, as described above. Deletion from our servers does not clear copies already stored on your device; you can remove those by clearing app storage or uninstalling Fairvoice.
 
 Depending on applicable law and the circumstances of processing, you may also have rights to object to processing, restrict processing, withdraw consent where processing relies on consent, or complain to a relevant data protection authority.
 
