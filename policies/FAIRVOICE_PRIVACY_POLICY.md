@@ -2,7 +2,7 @@
 
 **Effective date: 5/November/2026**
 
-Fairvoice is a survey application used by adult participants, community researchers, and people conducting surveys with them. This policy covers Fairvoice across projects, locations, and survey formats. Surveys may be completed by participants about themselves or by researchers collecting responses from others.
+Fairvoice is a survey application intended for use by adult members of Fairtrade Producer Networks who serve as Community Researchers. The application enables Community Researchers to complete surveys about themselves and to collect survey responses from selected farmers. This policy applies to the use of Fairvoice across projects, locations, and survey formats.
 
 The questions, information collected, and organisations involved may vary by project. Project-specific information provided before participation explains the survey’s purpose, who is responsible for the information, whether responses can identify participants, and how results will be used and shared. This policy applies alongside that information.
 
