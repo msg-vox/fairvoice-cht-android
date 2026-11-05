@@ -57,6 +57,13 @@ Implementation status:
 - Remove `locRequestTitle`, `locRequestMessage`, `locRequestOkButton`, `locRequestDenyButton`, and `locRequestIconDescription` from every `src/**/res/values*/strings.xml` that defines them. Delete resource files left empty only after checking for unrelated entries.
 - Update the capability overview and JavaScript contract in `AGENTS.md`, plus any other documentation describing location access as supported.
 
+Implementation status:
+
+- Deleted the disclosure layout and all four density-specific location icons. Removed all 50 location disclosure strings from the default resources and nine translations. Deleted the Bambara (`bm`), Cebuano (`ceb`), and Hiligaynon (`hil`) string files after confirming that they contained no unrelated entries; retained unrelated translations in every other file. Removed the now-unused tools namespace from the Nepali strings file.
+- Updated `AGENTS.md`'s capability overview and JavaScript contract, added an unreleased changelog entry, and updated both Markdown and HTML privacy-policy copies for upcoming versions. Terms for earlier installed versions and historical location data remain documented. Historical release notes remain unchanged. The original-implementation section above is retained as historical context.
+- Verification: parsed all remaining resource XML and compared every non-location string entry against the pre-step-3 revision; all unrelated entries are preserved. A source search found no remaining location disclosure strings, layout, or icon references. Both debug and release merged-manifest checks passed, as did PMD and Checkstyle.
+- `make test flavor=Fairvoice` and `make assemble-all-debug` are still blocked by missing SDK platform 36/build tools 36.0.0 and unaccepted licenses. JVM tests, APK/resource packaging and packaged-manifest inspection, emulator/browser checks, and device smoke tests remain pending. The repository policy copies are updated; no published policy or store declaration was changed.
+
 ## Verification
 
 - Replace the old permission-grant tests in `EmbeddedBrowserActivityTest.java`; delete `RequestLocationPermissionActivityTest.java` with its removed activity.
