@@ -1,8 +1,10 @@
 # Fairvoice Privacy Policy
 
-**Effective date: 4/November/2026**
+**Effective date: 5/November/2026**
 
-Fairvoice is a survey application used by adult community researchers in co-operatives and people conducting surveys with them. This policy covers the Fairvoice deployments for Côte d’Ivoire and India, including the India NAPP/HREDD project.
+Fairvoice is a survey application used by adult participants, community researchers, and people conducting surveys with them. This policy covers Fairvoice across projects, locations, and survey formats. Surveys may be completed by participants about themselves or by researchers collecting responses from others.
+
+The questions, information collected, and organisations involved may vary by project. Project-specific information provided before participation explains the survey’s purpose, who is responsible for the information, whether responses can identify participants, and how results will be used and shared. This policy applies alongside that information.
 
 ## Who is responsible for your information?
 
@@ -15,11 +17,7 @@ United Kingdom
 
 Email: **[support@msg-vox.com](mailto:support@msg-vox.com)**
 
-The project partners act as **data controllers**, determining the purposes and means of processing project information:
-
-- **Fairtrade Foundation**, for both deployments;
-- **Fairtrade Africa**, for the Côte d’Ivoire deployment; and
-- **Fairtrade/NAPP**, for the India deployment.
+The partners responsible for each project act as **data controllers**, determining the purposes and means of processing project information. These may include Fairtrade Foundation, regional Fairtrade organisations, or other project partners. The responsible organisations are identified in the project-specific information provided to participants.
 
 Msg-vox Ltd acts as a **data processor**, handling project information on the partners’ instructions.
 
@@ -29,25 +27,22 @@ Your Program Officer is your primary contact for questions about your project an
 
 **Account and authentication information.** Project partners provision user accounts. Fairvoice handles account information, phone numbers, and authentication information to enable access. Phone-number login uses SMS verification codes, and the phone number’s country code helps select the appropriate deployment.
 
-**Survey responses.** Fairvoice collects the answers you submit, including selected options and written feedback. Depending on the project and the questions answered, these cover:
+**Survey responses.** Fairvoice collects the answers you submit. Survey formats and response types vary by project and may include selected options, ratings, and written feedback. Depending on the project and the questions answered, topics may include:
 
-- **Work and livelihoods:** work roles, employment conditions, housing, working hours, gender-related inequalities, childcare, and pregnancy or breastfeeding support at work.
-- **Health and safety:** workplace health challenges, pesticide exposure, injury risks, protective equipment, access to healthcare and clean drinking water, and support needed to address these concerns.
-- **Household financial circumstances:** difficulties with wages, household expenses, medical or education costs, debt and loan repayments, and financial support needs.
-- **Worker voice and representation:** barriers to raising concerns, reporting unfair treatment, participating in workplace decisions, and obtaining representation or support.
-- **Environmental concerns:** water availability, biodiversity, pesticide use, and the effects of changing weather on work.
-- **Project participation and feedback:** experiences of research and training, motivations, skills, time-commitment preferences, how project information is used, and feedback on Fairvoice and future activities.
+- work, livelihoods, and working conditions;
+- worker safety, and access to services;
+- household and financial circumstances;
+- community experiences, representation, and participation;
+- environmental conditions and concerns; and
+- feedback on projects, training, services, or the app.
 
-These answers may include sensitive information about your health, finances, or working circumstances. Questions about challenges affecting particular groups record your views about those groups; they do not necessarily describe your own circumstances.
+These are examples rather than a fixed questionnaire. The information collected depends on the survey presented to you and the answers you provide. Responses may include sensitive information, such as information about finances, or working circumstances. Surveys may ask about your own experiences or your views about a community or group; answers about a group do not necessarily describe your own circumstances.
 
-**Demographics.** The India HREDD survey asks for an optional age range, gender, and work role. These questions may be left unanswered. The separate community researcher profile asks for age in years and a gender selection; both fields are required to complete that form, but the gender options include “Prefer not to say”.
+**Demographics and profiles.** Surveys and participant or researcher profiles may ask for information such as age or age range, gender, and work role. The fields collected and whether they are required or optional depend on the form. The form or accompanying project information explains which questions may be left unanswered and whether a “Prefer not to say” option is available.
 
-**Survey identifiers.** Forms also record submission identifiers and the logged-in researcher's contact identifier; some forms include task references and a device-identifier field. These support linking submissions to the relevant researcher and survey activity.
+**Survey identifiers.** Forms record submission identifiers and the logged-in user’s contact identifier; some forms include task references and a device-identifier field. These support linking submissions to the relevant app user and survey activity.
 
-How responses relate to identifiable people differs by project:
-
-- **India NAPP/HREDD:** project partners cannot link an individual farmer’s responses to the farmer. The community researcher conducting the survey—the app user—is identifiable.
-- **Côte d’Ivoire:** users complete surveys about themselves, and the app user can be identified in connection with their responses.
+How responses relate to identifiable people differs by project and survey design. When users complete surveys about themselves, their responses may be linked to their account. When researchers collect responses from other people, the researcher may be identifiable even if the respondent is not. Do not assume responses are anonymous: the project-specific information explains whether and how responses can be linked to participants.
 
 **Location.** If you grant location permission, Fairvoice collects your device’s location at the start and end of each survey. Depending on your device settings, this may be approximate or precise location.
 
@@ -66,19 +61,19 @@ Information is used to:
 - maintain, secure, and troubleshoot Fairvoice; and
 - respond to support enquiries and privacy requests.
 
-**India NAPP/HREDD survey results.** Fairtrade Foundation uses survey answers for educational and promotional work, communications, fundraising, and commercial purposes to increase awareness and support for Fairtrade's work. This includes potential use of survey results by its commercial partners, subject to the differences in identifiability described above.
+**Project uses of survey results.** Project partners use survey results for the purposes explained to participants for their project, such as research, understanding participants’ experiences, evaluating activities, and improving programmes. Some projects may also use results for educational and promotional work, communications, fundraising, or commercial purposes, including use by commercial partners. Any such uses and whether results will be identifiable, aggregated, or anonymised must be explained in the project-specific information before participation; they do not apply automatically to every survey.
 
 Location is used for fraud detection. Backend checks may flag responses after collection; they do not restrict user accounts. Location is excluded from survey data exported to project partners.
 
 **You can complete surveys without granting location permission.**
 
-We do not sell personal information. Msg-vox Ltd does not use personal information for its own advertising or marketing. Fairtrade Foundation's uses of India NAPP/HREDD survey results, including promotional and commercial purposes, are described above. The hosted application does not use third-party analytics, crash-reporting, or tracking services.
+We do not sell personal information. Msg-vox Ltd does not use personal information for its own advertising or marketing. Any project-specific promotional or commercial uses of survey results are subject to the information provided to participants, as described above. The hosted application does not use third-party analytics, crash-reporting, or tracking services.
 
 ## Who can access information?
 
-Fairtrade Foundation can access survey results from both deployments. Fairtrade Africa can access Côte d’Ivoire results, and Fairtrade/NAPP can access India results, subject to the differences in identifiability described above.
+The partners responsible for your project can access its survey results, subject to the arrangements for identifying participants described in the project-specific information.
 
-Fairtrade Foundation may also share India NAPP/HREDD survey results with commercial partners for the educational, promotional, communications, fundraising, and commercial purposes described above. This refers to survey results, rather than access to app accounts, authentication information, or survey location data.
+Where explained to participants for their project, project partners may also share survey results with other organisations, including commercial partners, for the purposes described above. This refers to survey results, rather than access to app accounts, authentication information, or survey location data. The project-specific information identifies the intended recipients or categories of recipients and whether the shared results can identify participants.
 
 Authorised Msg-vox Ltd staff may access information as necessary to operate, support, and secure Fairvoice on the controllers’ instructions.
 
@@ -96,7 +91,7 @@ Information may also be disclosed where required by applicable law.
 
 ## Where information is processed
 
-Fairvoice databases, authentication services, and backups are hosted in **France** by Msg-vox Ltd using Scaleway infrastructure. Using Fairvoice therefore involves transferring information from Côte d’Ivoire or India to France.
+Fairvoice databases, authentication services, and backups are hosted in **France** by Msg-vox Ltd using Scaleway infrastructure. Using Fairvoice from outside France therefore involves transferring information from the country of use to France.
 
 Information needed for authentication and SMS delivery is also processed by the providers and telecommunications networks described above. Msg-vox Ltd operates from the United Kingdom.
 
@@ -144,7 +139,7 @@ Deleted information is removed from isolated encrypted backups **90 days after d
 
 Depending on applicable law and the circumstances of processing, you may also have rights to object to processing, restrict processing, withdraw consent where processing relies on consent, or complain to a relevant data protection authority.
 
-The India HREDD survey's age range, gender, and work-role questions are optional. The community researcher profile requires age in years and a gender selection, with “Prefer not to say” available for gender. You can deny location permission and still complete surveys, and you can manage notification permission in your device settings.
+Optional questions may be left unanswered. Required fields and any “Prefer not to say” options are indicated in the relevant form or accompanying project information. You can deny location permission and still complete surveys, and you can manage notification permission in your device settings.
 
 ## Children
 
