@@ -26,6 +26,13 @@ Surveys are guaranteed not to attempt location collection. No survey audit, CHT 
 - Audit all WebView creation/configuration paths so none can re-enable location or install an approving callback.
 - No cleanup of remembered grants or migration of existing installations is required.
 
+Implementation status:
+
+- The shared WebView is configured with geolocation disabled immediately after inflation, before the Fairvoice login overlay/coordinator or any navigation. Its geolocation prompt callback explicitly denies access without retaining the decision.
+- Source audit found one WebView declaration (`src/main/res/layout/main.xml`), no programmatic WebView creation, and one WebChromeClient installation (`EmbeddedBrowserActivity`). URL handlers and Fairvoice login flows reuse that WebView; no production path re-enables geolocation or installs an approving callback.
+- Regression tests in `EmbeddedBrowserActivityTest` check that geolocation is explicitly disabled before URL loading and that the prompt callback invokes `(origin, false, false)`.
+- Verification: `make test flavor=Fairvoice` passed PMD and Checkstyle, then stopped at SpotBugs because Android SDK platform 36 and build tools 36.0.0 are missing and their licenses are unaccepted. The focused `testFairvoiceDebugUnitTest` run is blocked by the same SDK prerequisites. This checkout defines only the Fairvoice flavor, so the documented Unbranded test task is unavailable. Unit tests and device/browser verification remain pending in a configured Android environment.
+
 ### 2. Remove the native permission flow and declarations
 
 - Delete `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`, the location feature declarations and their explanatory comment, and the disclosure activity declaration from the main manifest.
