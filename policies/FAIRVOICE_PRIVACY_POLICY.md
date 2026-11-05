@@ -44,7 +44,7 @@ These are examples rather than a fixed questionnaire. The information collected 
 
 How responses relate to identifiable people differs by project and survey design. When users complete surveys about themselves, their responses may be linked to their account. When researchers collect responses from other people, the researcher may be identifiable even if the respondent is not. Do not assume responses are anonymous: the project-specific information explains whether and how responses can be linked to participants.
 
-**Location.** Upcoming versions of Fairvoice do not request location permission or collect device coordinates through WebView geolocation. Earlier installed versions may still collect approximate or precise device location at the start and end of surveys if you grant permission. The terms below for location data continue to apply to data collected by those versions.
+**Location.** Fairvoice does not collect or use location information, including approximate or precise device location, and does not request location permission.
 
 **Technical and diagnostic information.** Fairvoice handles connection information, including IP addresses, and technical information about the app, device, operating system, network, and service operation. Application and server logs are used internally by Msg-vox Ltd for troubleshooting, monitoring, and diagnosing errors using self-hosted tooling.
 
@@ -63,9 +63,9 @@ Information is used to:
 
 **Project uses of survey results.** Fairtrade Foundation, Fairtrade Africa, and Fairtrade/NAPP use survey results from their respective projects for the purposes explained to participants for their project, such as research, understanding participants’ experiences, evaluating activities, and improving programmes. Some projects may also use results for educational and promotional work, communications, fundraising, or commercial purposes, including use by commercial partners. Any such uses and whether results will be identifiable, aggregated, or anonymised must be explained in the project-specific information before participation; they do not apply automatically to every survey.
 
-Location collected by earlier versions is used for fraud detection. Backend checks may flag responses after collection; they do not restrict user accounts. Location is excluded from survey data exported to Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP.
+Backend fraud-detection checks may flag responses after collection; they do not restrict user accounts. These checks do not use location information.
 
-**Upcoming versions do not require or request location permission to complete surveys.**
+**Fairvoice does not require or request location permission to complete surveys.**
 
 We do not sell personal information. Msg-vox Ltd does not use personal information for its own advertising or marketing. Any project-specific promotional or commercial uses of survey results are subject to the information provided to participants, as described above. The hosted application does not use third-party analytics, crash-reporting, or tracking services.
 
@@ -73,7 +73,7 @@ We do not sell personal information. Msg-vox Ltd does not use personal informati
 
 Fairtrade Foundation, Fairtrade Africa, and Fairtrade/NAPP can access survey results from their respective projects, subject to the arrangements for identifying participants described in the project-specific information.
 
-Where explained to participants for their project, Fairtrade Foundation, Fairtrade Africa, and Fairtrade/NAPP may also share survey results from their respective projects with other organisations, including commercial partners, for the purposes described above. This refers to survey results, rather than access to app accounts, authentication information, or survey location data. The project-specific information identifies the intended recipients or categories of recipients and whether the shared results can identify participants.
+Where explained to participants for their project, Fairtrade Foundation, Fairtrade Africa, and Fairtrade/NAPP may also share survey results from their respective projects with other organisations, including commercial partners, for the purposes described above. This refers to survey results, rather than access to app accounts or authentication information. The project-specific information identifies the intended recipients or categories of recipients and whether the shared results can identify participants.
 
 Authorised Msg-vox Ltd staff may access information as necessary to operate, support, and secure Fairvoice on the instructions of Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP, as applicable to the project.
 
@@ -97,7 +97,7 @@ Information needed for authentication and SMS delivery is also processed by the 
 
 ## Permissions and information stored on your device
 
-Upcoming versions of Fairvoice do not request location permission. Earlier installed versions may request it for the fraud-detection purpose described above. Notification permission allows the app to display notifications. You can manage permissions available for your installed version in Android settings.
+Fairvoice does not request location permission. Notification permission allows the app to display notifications. You can manage app permissions in Android settings.
 
 Fairvoice uses cookies, web storage, and local app settings to maintain login sessions and support application operation. These are not used for advertising.
 
@@ -108,7 +108,7 @@ Clearing app storage or uninstalling Fairvoice does not delete information alrea
 We keep information for the periods below, unless it is deleted earlier following a privacy request:
 
 - **Survey responses and demographics:** survey answers and associated survey identifiers, including any age, age range, gender, and work role provided, are retained for the duration of the project survey and deleted **three months after the project survey closes**.
-- **Location and fraud-detection records:** survey location data and any associated fraud-detection flags are deleted with the related survey responses, **three months after the project survey closes**.
+- **Fraud-detection records:** fraud-detection flags are deleted with the related survey responses, **three months after the project survey closes**.
 - **Account information and phone numbers:** account records and phone numbers are kept while project access is needed and deleted **within three months after that access ends**, including when the project closes.
 - **Authentication information:** verification codes expire after use or at the end of their validity period and are removed from active authentication records **within 24 hours**. Session credentials are kept until they expire or are revoked. Authentication event logs follow the technical-log retention period below.
 - **Technical and diagnostic information:** connection, application, server, and authentication event logs, including any IP addresses and app, device, operating-system, or network information they contain, are kept for **up to 90 days**.
@@ -129,7 +129,7 @@ You can request access to, correction of, or deletion of your account or persona
 
 For a deletion request, tell us that you want to delete your Fairvoice account or particular personal information, and provide your project and the phone number or username used for your account. Do not send passwords or SMS verification codes. We may ask for additional information needed to verify your identity and locate the relevant records. Msg-vox Ltd will coordinate the request with the responsible organisation (Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP).
 
-**What account deletion covers.** Once your request is verified and approved by the responsible organisation (Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP), we delete your account, phone number, authentication credentials, and associated personal information from active systems, including survey responses, demographics, location, and fraud-detection records linked to you, subject to the limited exceptions below. Account deletion ends your access to Fairvoice; it does not simply disable or freeze your account. We aim to complete deletion **within 30 days of verifying your request** and will tell you when it is complete or explain any delay.
+**What account deletion covers.** Once your request is verified and approved by the responsible organisation (Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP), we delete your account, phone number, authentication credentials, and associated personal information from active systems, including survey responses, demographics, and fraud-detection records linked to you, subject to the limited exceptions below. Account deletion ends your access to Fairvoice; it does not simply disable or freeze your account. We aim to complete deletion **within 30 days of verifying your request** and will tell you when it is complete or explain any delay.
 
 Deleting a community researcher's account does not automatically delete information about other people that the researcher collected on their behalf. We assess that information separately with the responsible organisation (Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP). Survey results that have already been irreversibly anonymised and can no longer be linked to you may be retained.
 
@@ -139,7 +139,7 @@ Deleted information is removed from isolated encrypted backups **90 days after d
 
 Depending on applicable law and the circumstances of processing, you may also have rights to object to processing, restrict processing, withdraw consent where processing relies on consent, or complain to a relevant data protection authority.
 
-Optional questions may be left unanswered. Required fields and any “Prefer not to say” options are indicated in the relevant form or accompanying project information. Upcoming versions do not request location permission. On earlier installed versions, you can deny location permission and still complete surveys. You can manage notification permission in your device settings.
+Optional questions may be left unanswered. Required fields and any “Prefer not to say” options are indicated in the relevant form or accompanying project information. Fairvoice does not request location permission. You can manage notification permission in your device settings.
 
 ## Children
 
