@@ -1,0 +1,62 @@
+# Plan: remove location collection
+
+## Goal and scope
+
+Remove device location collection and its Android permissions across every product flavor in future app versions. These builds must never request location access, open a location disclosure/settings flow, or deliver device coordinates through WebView geolocation. This document is an implementation plan; it does not change runtime behavior.
+
+Surveys are guaranteed not to attempt location collection. No survey audit, CHT Core deployment changes, or compatibility bridge is required. Existing installed versions, installed-base migration, historical coordinates, attachment metadata, and backend/IP-derived location are outside this plan's scope.
+
+## Current implementation
+
+| Area | Source and behavior |
+| --- | --- |
+| Android declarations | `src/main/AndroidManifest.xml` declares `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`, three optional `android.hardware.location*` features, and `RequestLocationPermissionActivity`. |
+| Native permission flow | `EmbeddedBrowserActivity.getLocationPermissions()` checks grants and launches the disclosure activity. Its activity-result handling calls `window.CHTCore.AndroidApi.v1.locationPermissionRequestResolved()`. `RequestCode.ACCESS_LOCATION_PERMISSION` identifies this flow. |
+| JavaScript bridge | `MedicAndroidJavascript.getLocationPermissions()` exposes the permission flow to the hosted web app. |
+| Browser geolocation | `EmbeddedBrowserActivity.setUpUiClient()` installs a `WebChromeClient` whose geolocation callback currently approves and remembers every requesting origin with `callback.invoke(origin, true, true)`. |
+| Disclosure UI | `RequestLocationPermissionActivity.java`, `res/layout/request_location_permission.xml`, `location_pin.png` in four drawable density directories, and `locRequest*` strings in default and translated resources. |
+| Existing tests | `RequestLocationPermissionActivityTest.java` and location-permission cases in `EmbeddedBrowserActivityTest.java` exercise the current grant/request behavior. |
+
+## Implementation sequence
+
+### 1. Disable WebView geolocation in future builds
+
+- Explicitly call `WebSettings.setGeolocationEnabled(false)` during WebView configuration, before loading any page.
+- Replace the unconditional approval callback with explicit denial: `callback.invoke(origin, false, false)`. Retain this as a defensive boundary and test it directly.
+- Audit all WebView creation/configuration paths so none can re-enable location or install an approving callback.
+- No cleanup of remembered grants or migration of existing installations is required.
+
+### 2. Remove the native permission flow and declarations
+
+- Delete `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`, the location feature declarations and their explanatory comment, and the disclosure activity declaration from the main manifest.
+- Delete `RequestLocationPermissionActivity.java`.
+- Remove the permission-checking method in `EmbeddedBrowserActivity`, its location activity-result branch, `locationRequestResolved()`, and `RequestCode.ACCESS_LOCATION_PERMISSION`. Preserve explicit numeric values for unrelated request codes.
+- Remove the JavaScript bridge location method outright; no compatibility stub is needed.
+- Remove imports and helpers made unused by these changes; keep permission utilities still used by storage, SMS, or other features.
+- Inspect flavor overlays and dependency manifest contributions. Verify that merged manifests contain no location permissions, including `ACCESS_BACKGROUND_LOCATION`, `ACCESS_MEDIA_LOCATION`, or location foreground-service declarations. If a dependency adds them, remove the unnecessary dependency or use targeted manifest removal and document why.
+- Inspect dependencies for location APIs before changing them. The Google authentication dependencies in `build.gradle` are not evidence of a location SDK and should not be removed solely because they are Google libraries.
+
+### 3. Remove location-only resources and documentation
+
+- Delete `src/main/res/layout/request_location_permission.xml` and `location_pin.png` from `drawable-mdpi`, `drawable-hdpi`, `drawable-xhdpi`, and `drawable-xxhdpi`.
+- Remove `locRequestTitle`, `locRequestMessage`, `locRequestOkButton`, `locRequestDenyButton`, and `locRequestIconDescription` from every `src/**/res/values*/strings.xml` that defines them. Delete resource files left empty only after checking for unrelated entries.
+- Update the capability overview and JavaScript contract in `AGENTS.md`, plus any other documentation describing location access as supported.
+
+## Verification
+
+- Replace the old permission-grant tests in `EmbeddedBrowserActivityTest.java`; delete `RequestLocationPermissionActivityTest.java` with its removed activity.
+- Add focused regression tests proving geolocation is disabled before navigation, the browser callback denies without persisting a grant, and no location bridge method remains exposed.
+- Add a manifest regression check across flavors/build types for forbidden location permissions and features, and the removed activity. Inspect packaged APK manifests as well as source manifests so dependency contributions cannot escape detection.
+- Run `make test` for unit tests and lint, then `make assemble-all-debug` to check resource/manifest merging across flavors. Run `make test-ui` and `make test-ui-gamma` in the configured emulator environment.
+- Exercise a controlled page calling both `navigator.geolocation.getCurrentPosition` and `watchPosition`: neither may deliver coordinates or show a permission prompt. Confirm normal application use still works after denial; avoid relying on one exact browser error message.
+- Test a fresh installation on the minimum supported Android version and a modern Android version. Verify location permissions are absent in system settings and normal survey use works without location collection.
+- Smoke-test login, offline use/sync, file capture, SMS, MRDT, notifications, and external-app workflows affected by shared activity/result handling.
+- Search production sources for location permissions, the deleted activity/resources, approval callbacks, and location API calls. Review intentional references rather than treating unrelated `window.location` navigation or filesystem paths as device location collection.
+
+## Completion criteria
+
+- Every shipped flavor's packaged manifest is free of location permissions, location hardware features, and the removed disclosure activity.
+- No runtime path requests location access or grants WebView geolocation, in future builds.
+- Location-only UI, the location bridge method, and its completion callback are removed.
+- Verification covers future builds and fresh installs; existing installed versions and historical data require no migration or remediation.
+- Required checks pass and the release notes describe the removed capability. Review published privacy disclosures and store declarations against the resulting behavior.
