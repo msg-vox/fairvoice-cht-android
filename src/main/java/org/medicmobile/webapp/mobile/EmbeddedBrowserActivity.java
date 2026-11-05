@@ -123,6 +123,7 @@ public class EmbeddedBrowserActivity extends Activity {
 		}
 
 		container = findViewById(R.id.wbvMain);
+		container.getSettings().setGeolocationEnabled(false);
 		if (fairvoiceLoginCoordinator != null) {
 			fairvoiceLoginOverlay = new FairvoiceLoginOverlay(this, container, fairvoiceLoginCoordinator);
 		}
@@ -432,7 +433,7 @@ public class EmbeddedBrowserActivity extends Activity {
 			}
 
 			@Override public void onGeolocationPermissionsShowPrompt(final String origin, final GeolocationPermissions.Callback callback) {
-				callback.invoke(origin, true, true);
+				callback.invoke(origin, false, false);
 			}
 		});
 	}
