@@ -43,6 +43,14 @@ Implementation status:
 - Inspect flavor overlays and dependency manifest contributions. Verify that merged manifests contain no location permissions, including `ACCESS_BACKGROUND_LOCATION`, `ACCESS_MEDIA_LOCATION`, or location foreground-service declarations. If a dependency adds them, remove the unnecessary dependency or use targeted manifest removal and document why.
 - Inspect dependencies for location APIs before changing them. The Google authentication dependencies in `build.gradle` are not evidence of a location SDK and should not be removed solely because they are Google libraries.
 
+Implementation status:
+
+- Removed the location permissions, hardware features, and disclosure activity from the main manifest; deleted the disclosure activity and its tests. Removed the native permission method, activity-result branch, resolution callback, request code 100, and JavaScript bridge method. Unrelated request codes retain their explicit values 101–105, and shared permission helpers remain available for other features.
+- Replaced permission-grant tests with checks that the bridge method is absent and remaining request codes are stable. Step 1's WebView denial tests remain in place.
+- Audited both source manifests (main and Fairvoice overlay), production Java location API references, and the resolved debug/release dependency graphs. Inspected all 55 AAR manifests in each runtime configuration: none declares location permissions, hardware features, or a location foreground service. No location SDK was found; authentication dependencies remain unchanged. No dependency manifest removal overrides were necessary.
+- Added `make test-location-manifests`, also required by `make test`, to check every flavor/build type's merged manifest through AGP artifact providers. It rejects Android location permissions (including background, media, and foreground-service location), location hardware features, the deleted activity/aliases, and location foreground-service types.
+- Verification: both Fairvoice debug and release merged manifests passed. Controlled fixtures confirmed rejection of forbidden declarations and acceptance of a clean manifest. PMD and Checkstyle passed. `make test flavor=Fairvoice` and `make assemble-all-debug` remain blocked by missing SDK platform 36/build tools 36.0.0 and unaccepted licenses. JVM tests, packaged APK manifest inspection, and device smoke tests remain pending in a configured Android environment. Location-only resources and capability documentation remain for step 3.
+
 ### 3. Remove location-only resources and documentation
 
 - Delete `src/main/res/layout/request_location_permission.xml` and `location_pin.png` from `drawable-mdpi`, `drawable-hdpi`, `drawable-xhdpi`, and `drawable-xxhdpi`.
