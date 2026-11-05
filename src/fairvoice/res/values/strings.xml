@@ -2,4 +2,6 @@
 <resources>
 	<string name="app_name">Fairvoice</string>
 	<string name="app_host">playstore.fairvoice.net</string>
+  <string name="fairvoice_privacy_policy">Privacy policy</string>
+  <string name="fairvoice_privacy_policy_url" translatable="false">https://msg-vox.com/policies/FAIRVOICE_PRIVACY_POLICY.html</string>
 </resources>

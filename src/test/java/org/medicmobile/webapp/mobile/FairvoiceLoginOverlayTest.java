@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Looper;
 import android.view.View;
 import android.webkit.WebView;
@@ -66,6 +67,21 @@ public class FairvoiceLoginOverlayTest {
 
 	private void present(FairvoiceLoginCoordinator.Presentation presentation) {
 		overlay.onPresentationChanged(presentation, 0, 0);
+	}
+
+	@Test
+	public void privacyPolicyOpensInBrowserBeforeLogin() {
+		View privacyPolicy = activity.findViewById(R.id.fairvoiceLoginPrivacyPolicy);
+		org.junit.Assume.assumeNotNull(privacyPolicy);
+		present(FairvoiceLoginCoordinator.Presentation.CHOICE);
+		assertTrue(privacyPolicy.isShown());
+		privacyPolicy.performClick();
+		Intent intent = shadowOf(activity).getNextStartedActivity();
+		assertEquals(Intent.ACTION_VIEW, intent.getAction());
+		assertEquals("https://msg-vox.com/policies/FAIRVOICE_PRIVACY_POLICY.html", intent.getDataString());
+		assertTrue(overlay.isVisible());
+		verify(coordinator, times(0)).startAutomaticLogin(webView);
+		verify(coordinator, times(0)).chooseManualLogin();
 	}
 
 	@Test

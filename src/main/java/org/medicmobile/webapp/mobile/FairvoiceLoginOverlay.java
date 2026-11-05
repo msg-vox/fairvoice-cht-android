@@ -2,6 +2,8 @@ package org.medicmobile.webapp.mobile;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -37,6 +39,11 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 		activity.findViewById(R.id.fairvoiceLoginAutomatic).setOnClickListener(ignored -> coordinator.startAutomaticLogin(webView));
 		activity.findViewById(R.id.fairvoiceLoginChoiceManual).setOnClickListener(ignored -> coordinator.chooseManualLogin());
 		activity.findViewById(R.id.fairvoiceLoginManual).setOnClickListener(ignored -> continueManually());
+		View privacyPolicy = activity.findViewById(R.id.fairvoiceLoginPrivacyPolicy);
+		if (privacyPolicy != null) {
+			privacyPolicy.setOnClickListener(view -> activity.startActivity(
+				new Intent(Intent.ACTION_VIEW, Uri.parse(view.getTag().toString()))));
+		}
 		timeout = () -> {
 			if (destroyed || !isVisible()) { return; }
 			continueManually();
