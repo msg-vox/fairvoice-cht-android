@@ -9,7 +9,7 @@ buildscript {
     google()
   }
   dependencies {
-    classpath 'com.android.tools.build:gradle:9.5.0'
+    classpath 'com.android.tools.build:gradle:9.5.1'
     classpath 'com.github.spotbugs.snom:spotbugs-gradle-plugin:6.1.13'
   }
 }
