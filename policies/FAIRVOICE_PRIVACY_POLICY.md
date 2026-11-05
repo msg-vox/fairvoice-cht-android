@@ -17,15 +17,15 @@ United Kingdom
 
 Email: **[support@msg-vox.com](mailto:support@msg-vox.com)**
 
-The partners responsible for each project act as **data controllers**, determining the purposes and means of processing project information. These may include Fairtrade Foundation, regional Fairtrade organisations, or other project partners. The responsible organisations are identified in the project-specific information provided to participants.
+**Fairtrade Foundation**, **Fairtrade Africa**, and **Fairtrade/NAPP** act as **data controllers** for the projects they are responsible for, determining the purposes and means of processing project information. The project-specific information provided to participants identifies which of these organisations is responsible for their project.
 
-Msg-vox Ltd acts as a **data processor**, handling project information on the partners’ instructions.
+Msg-vox Ltd acts as a **data processor**, handling project information on the instructions of Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP, as applicable to the project.
 
 Your Program Officer is your primary contact for questions about your project and its use of your information.
 
 ## Information we handle
 
-**Account and authentication information.** Project partners provision user accounts. Fairvoice handles account information, phone numbers, and authentication information to enable access. Phone-number login uses SMS verification codes, and the phone number’s country code helps select the appropriate deployment.
+**Account and authentication information.** Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP provision user accounts. Fairvoice handles account information, phone numbers, and authentication information to enable access. Phone-number login uses SMS verification codes, and the phone number’s country code helps select the appropriate deployment.
 
 **Survey responses.** Fairvoice collects the answers you submit. Survey formats and response types vary by project and may include selected options, ratings, and written feedback. Depending on the project and the questions answered, topics may include:
 
@@ -61,9 +61,9 @@ Information is used to:
 - maintain, secure, and troubleshoot Fairvoice; and
 - respond to support enquiries and privacy requests.
 
-**Project uses of survey results.** Project partners use survey results for the purposes explained to participants for their project, such as research, understanding participants’ experiences, evaluating activities, and improving programmes. Some projects may also use results for educational and promotional work, communications, fundraising, or commercial purposes, including use by commercial partners. Any such uses and whether results will be identifiable, aggregated, or anonymised must be explained in the project-specific information before participation; they do not apply automatically to every survey.
+**Project uses of survey results.** Fairtrade Foundation, Fairtrade Africa, and Fairtrade/NAPP use survey results from their respective projects for the purposes explained to participants for their project, such as research, understanding participants’ experiences, evaluating activities, and improving programmes. Some projects may also use results for educational and promotional work, communications, fundraising, or commercial purposes, including use by commercial partners. Any such uses and whether results will be identifiable, aggregated, or anonymised must be explained in the project-specific information before participation; they do not apply automatically to every survey.
 
-Location is used for fraud detection. Backend checks may flag responses after collection; they do not restrict user accounts. Location is excluded from survey data exported to project partners.
+Location is used for fraud detection. Backend checks may flag responses after collection; they do not restrict user accounts. Location is excluded from survey data exported to Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP.
 
 **You can complete surveys without granting location permission.**
 
@@ -71,11 +71,11 @@ We do not sell personal information. Msg-vox Ltd does not use personal informati
 
 ## Who can access information?
 
-The partners responsible for your project can access its survey results, subject to the arrangements for identifying participants described in the project-specific information.
+Fairtrade Foundation, Fairtrade Africa, and Fairtrade/NAPP can access survey results from their respective projects, subject to the arrangements for identifying participants described in the project-specific information.
 
-Where explained to participants for their project, project partners may also share survey results with other organisations, including commercial partners, for the purposes described above. This refers to survey results, rather than access to app accounts, authentication information, or survey location data. The project-specific information identifies the intended recipients or categories of recipients and whether the shared results can identify participants.
+Where explained to participants for their project, Fairtrade Foundation, Fairtrade Africa, and Fairtrade/NAPP may also share survey results from their respective projects with other organisations, including commercial partners, for the purposes described above. This refers to survey results, rather than access to app accounts, authentication information, or survey location data. The project-specific information identifies the intended recipients or categories of recipients and whether the shared results can identify participants.
 
-Authorised Msg-vox Ltd staff may access information as necessary to operate, support, and secure Fairvoice on the controllers’ instructions.
+Authorised Msg-vox Ltd staff may access information as necessary to operate, support, and secure Fairvoice on the instructions of Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP, as applicable to the project.
 
 We use the following providers to deliver the service:
 
@@ -127,11 +127,11 @@ Fairvoice uses HTTPS for connections to its configured application and authentic
 
 You can request access to, correction of, or deletion of your account or personal information by contacting your **Program Officer**, who is known to you outside the application, or by emailing **[support@msg-vox.com](mailto:support@msg-vox.com)** directly. You do not need to contact your Program Officer before emailing us, and you can make a request without logging in to Fairvoice.
 
-For a deletion request, tell us that you want to delete your Fairvoice account or particular personal information, and provide your project and the phone number or username used for your account. Do not send passwords or SMS verification codes. We may ask for additional information needed to verify your identity and locate the relevant records. Msg-vox Ltd will coordinate the request with the responsible project partner.
+For a deletion request, tell us that you want to delete your Fairvoice account or particular personal information, and provide your project and the phone number or username used for your account. Do not send passwords or SMS verification codes. We may ask for additional information needed to verify your identity and locate the relevant records. Msg-vox Ltd will coordinate the request with the responsible organisation (Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP).
 
-**What account deletion covers.** Once your request is verified and approved by the responsible project partner, we delete your account, phone number, authentication credentials, and associated personal information from active systems, including survey responses, demographics, location, and fraud-detection records linked to you, subject to the limited exceptions below. Account deletion ends your access to Fairvoice; it does not simply disable or freeze your account. We aim to complete deletion **within 30 days of verifying your request** and will tell you when it is complete or explain any delay.
+**What account deletion covers.** Once your request is verified and approved by the responsible organisation (Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP), we delete your account, phone number, authentication credentials, and associated personal information from active systems, including survey responses, demographics, location, and fraud-detection records linked to you, subject to the limited exceptions below. Account deletion ends your access to Fairvoice; it does not simply disable or freeze your account. We aim to complete deletion **within 30 days of verifying your request** and will tell you when it is complete or explain any delay.
 
-Deleting a community researcher's account does not automatically delete information about other people that the researcher collected on their behalf. We assess that information separately with the responsible project partner. Survey results that have already been irreversibly anonymised and can no longer be linked to you may be retained.
+Deleting a community researcher's account does not automatically delete information about other people that the researcher collected on their behalf. We assess that information separately with the responsible organisation (Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP). Survey results that have already been irreversibly anonymised and can no longer be linked to you may be retained.
 
 **Limited retention after a request.** We keep a minimal record of your request and its outcome for **12 months after resolution** to document how it was handled. Technical or authentication logs needed for security and fraud investigation may remain for the remainder of their **90-day retention period**, with access restricted to that purpose. If specific information must be kept to meet a legal obligation or resolve a legal claim, we retain only what is necessary for that purpose and delete it when that need ends. We will explain any such retention and its expected duration or deletion criteria when responding to your request, unless legally prohibited from doing so.
 
