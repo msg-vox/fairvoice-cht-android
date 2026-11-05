@@ -44,7 +44,7 @@ These are examples rather than a fixed questionnaire. The information collected 
 
 How responses relate to identifiable people differs by project and survey design. When users complete surveys about themselves, their responses may be linked to their account. When researchers collect responses from other people, the researcher may be identifiable even if the respondent is not. Do not assume responses are anonymous: the project-specific information explains whether and how responses can be linked to participants.
 
-**Location.** If you grant location permission, Fairvoice collects your device’s location at the start and end of each survey. Depending on your device settings, this may be approximate or precise location.
+**Location.** Upcoming versions of Fairvoice do not request location permission or collect device coordinates through WebView geolocation. Earlier installed versions may still collect approximate or precise device location at the start and end of surveys if you grant permission. The terms below for location data continue to apply to data collected by those versions.
 
 **Technical and diagnostic information.** Fairvoice handles connection information, including IP addresses, and technical information about the app, device, operating system, network, and service operation. Application and server logs are used internally by Msg-vox Ltd for troubleshooting, monitoring, and diagnosing errors using self-hosted tooling.
 
@@ -63,9 +63,9 @@ Information is used to:
 
 **Project uses of survey results.** Fairtrade Foundation, Fairtrade Africa, and Fairtrade/NAPP use survey results from their respective projects for the purposes explained to participants for their project, such as research, understanding participants’ experiences, evaluating activities, and improving programmes. Some projects may also use results for educational and promotional work, communications, fundraising, or commercial purposes, including use by commercial partners. Any such uses and whether results will be identifiable, aggregated, or anonymised must be explained in the project-specific information before participation; they do not apply automatically to every survey.
 
-Location is used for fraud detection. Backend checks may flag responses after collection; they do not restrict user accounts. Location is excluded from survey data exported to Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP.
+Location collected by earlier versions is used for fraud detection. Backend checks may flag responses after collection; they do not restrict user accounts. Location is excluded from survey data exported to Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP.
 
-**You can complete surveys without granting location permission.**
+**Upcoming versions do not require or request location permission to complete surveys.**
 
 We do not sell personal information. Msg-vox Ltd does not use personal information for its own advertising or marketing. Any project-specific promotional or commercial uses of survey results are subject to the information provided to participants, as described above. The hosted application does not use third-party analytics, crash-reporting, or tracking services.
 
@@ -97,7 +97,7 @@ Information needed for authentication and SMS delivery is also processed by the 
 
 ## Permissions and information stored on your device
 
-Fairvoice requests location permission for the fraud-detection purpose described above. Notification permission allows the app to display notifications. You can change these permissions in Android settings.
+Upcoming versions of Fairvoice do not request location permission. Earlier installed versions may request it for the fraud-detection purpose described above. Notification permission allows the app to display notifications. You can manage permissions available for your installed version in Android settings.
 
 Fairvoice uses cookies, web storage, and local app settings to maintain login sessions and support application operation. These are not used for advertising.
 
@@ -139,7 +139,7 @@ Deleted information is removed from isolated encrypted backups **90 days after d
 
 Depending on applicable law and the circumstances of processing, you may also have rights to object to processing, restrict processing, withdraw consent where processing relies on consent, or complain to a relevant data protection authority.
 
-Optional questions may be left unanswered. Required fields and any “Prefer not to say” options are indicated in the relevant form or accompanying project information. You can deny location permission and still complete surveys, and you can manage notification permission in your device settings.
+Optional questions may be left unanswered. Required fields and any “Prefer not to say” options are indicated in the relevant form or accompanying project information. Upcoming versions do not request location permission. On earlier installed versions, you can deny location permission and still complete surveys. You can manage notification permission in your device settings.
 
 ## Children
 

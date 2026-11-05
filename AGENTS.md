@@ -6,7 +6,7 @@ This file is the source of truth; `CLAUDE.md` defers to it.
 
 ## Project overview
 
-`cht-android` is a thin Android WebView wrapper around the [CHT Core Framework](https://github.com/medic/cht-core/) web app. It ships as ~50 product flavors — each "brand" is a separate APK with partner branding, usually hardcoded to a specific CHT deployment. Some brands instead ship their own `res/xml/instances.xml` with a server picker — `moh_kenya_echis` (Kenyan county eCHIS deployments) and `moh_nepal_mhealth` (Nepali district deployments). The native shell adds capabilities the web app can't reach from a plain browser: SMS, MRDT, file capture, geolocation, task notifications, and arbitrary external-app intents.
+`cht-android` is a thin Android WebView wrapper around the [CHT Core Framework](https://github.com/medic/cht-core/) web app. It ships as ~50 product flavors — each "brand" is a separate APK with partner branding, usually hardcoded to a specific CHT deployment. Some brands instead ship their own `res/xml/instances.xml` with a server picker — `moh_kenya_echis` (Kenyan county eCHIS deployments) and `moh_nepal_mhealth` (Nepali district deployments). The native shell adds capabilities the web app can't reach from a plain browser: SMS, MRDT, file capture, task notifications, and arbitrary external-app intents.
 
 - Package: `org.medicmobile.webapp.mobile`
 - Min SDK 21 (Android 5.0) — quoted here because it governs every `Build.VERSION.SDK_INT` guard in the code, and has changed once in the project's life
@@ -89,9 +89,10 @@ Activity flow:
 - The hidden settings gesture (5 taps + 2-finger right-swipe) is implemented in `OpenSettingsDialogFragment` + `GestureHandler`.
 
 The JS↔Java contract:
-- Java exposes `medicmobile_android` to the WebView (`MedicAndroidJavascript`). Methods: `getAppVersion`, `playAlert`, `getDataUsage`, `getLocationPermissions`, `datePicker`, `mrdt_available`/`mrdt_verify`, `updateTaskNotificationStore`, `sms_available`/`sms_send`, `launchExternalApp`, `getDeviceInfo` — `MedicAndroidJavascript` is the authoritative list; grep it for `@JavascriptInterface` if this looks stale.
+- Java exposes `medicmobile_android` to the WebView (`MedicAndroidJavascript`). Methods: `getAppVersion`, `playAlert`, `getDataUsage`, `datePicker`, `mrdt_available`/`mrdt_verify`, `updateTaskNotificationStore`, `sms_available`/`sms_send`, `launchExternalApp`, `getDeviceInfo` — `MedicAndroidJavascript` is the authoritative list; grep it for `@JavascriptInterface` if this looks stale.
 - Java calls into the webapp via `window.CHTCore.AndroidApi.v1.*` (and a legacy AngularJS path: `angular.element(document.body).injector().get('AndroidApi')`).
 - Any change to either side must be coordinated with `cht-core`.
+- Device location collection is disabled: WebView geolocation is disabled before navigation, geolocation prompts are denied without retaining a grant, and no location permission method is exposed through the bridge.
 
 Settings storage:
 - `BrandedSettingsStore` derives the URL from `R.string.scheme` + `R.string.app_host` resources — no UI to change it.

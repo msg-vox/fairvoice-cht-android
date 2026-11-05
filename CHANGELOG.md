@@ -7,6 +7,10 @@
 
 # Release notes
 
+## Unreleased
+
+* Remove device location collection, Android location permissions, and the location disclosure UI from future builds. WebView geolocation is disabled, and the location permission JavaScript bridge method is removed.
+
 ## 1.8.0
 
 * Android 16 support ([#437](https://github.com/medic/cht-android/pull/437))

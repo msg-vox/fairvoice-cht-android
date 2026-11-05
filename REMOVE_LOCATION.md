@@ -2,20 +2,20 @@
 
 ## Goal and scope
 
-Remove device location collection and its Android permissions across every product flavor in future app versions. These builds must never request location access, open a location disclosure/settings flow, or deliver device coordinates through WebView geolocation. This document is an implementation plan; it does not change runtime behavior.
+Remove device location collection and its Android permissions across every product flavor in future app versions. These builds must never request location access, open a location disclosure/settings flow, or deliver device coordinates through WebView geolocation. This document records the implementation plan and progress. Steps 1–3 are implemented; the verification status and remaining environment-dependent checks are recorded below.
 
 Surveys are guaranteed not to attempt location collection. No survey audit, CHT Core deployment changes, or compatibility bridge is required. Existing installed versions, installed-base migration, historical coordinates, attachment metadata, and backend/IP-derived location are outside this plan's scope.
 
-## Current implementation
+## Original implementation (before removal)
 
 | Area | Source and behavior |
 | --- | --- |
 | Android declarations | `src/main/AndroidManifest.xml` declares `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`, three optional `android.hardware.location*` features, and `RequestLocationPermissionActivity`. |
 | Native permission flow | `EmbeddedBrowserActivity.getLocationPermissions()` checks grants and launches the disclosure activity. Its activity-result handling calls `window.CHTCore.AndroidApi.v1.locationPermissionRequestResolved()`. `RequestCode.ACCESS_LOCATION_PERMISSION` identifies this flow. |
 | JavaScript bridge | `MedicAndroidJavascript.getLocationPermissions()` exposes the permission flow to the hosted web app. |
-| Browser geolocation | `EmbeddedBrowserActivity.setUpUiClient()` installs a `WebChromeClient` whose geolocation callback currently approves and remembers every requesting origin with `callback.invoke(origin, true, true)`. |
+| Browser geolocation | `EmbeddedBrowserActivity.setUpUiClient()` installs a `WebChromeClient` whose geolocation callback approved and remembered every requesting origin with `callback.invoke(origin, true, true)`. |
 | Disclosure UI | `RequestLocationPermissionActivity.java`, `res/layout/request_location_permission.xml`, `location_pin.png` in four drawable density directories, and `locRequest*` strings in default and translated resources. |
-| Existing tests | `RequestLocationPermissionActivityTest.java` and location-permission cases in `EmbeddedBrowserActivityTest.java` exercise the current grant/request behavior. |
+| Existing tests | `RequestLocationPermissionActivityTest.java` and location-permission cases in `EmbeddedBrowserActivityTest.java` exercised the original grant/request behavior. |
 
 ## Implementation sequence
 
@@ -49,7 +49,7 @@ Implementation status:
 - Replaced permission-grant tests with checks that the bridge method is absent and remaining request codes are stable. Step 1's WebView denial tests remain in place.
 - Audited both source manifests (main and Fairvoice overlay), production Java location API references, and the resolved debug/release dependency graphs. Inspected all 55 AAR manifests in each runtime configuration: none declares location permissions, hardware features, or a location foreground service. No location SDK was found; authentication dependencies remain unchanged. No dependency manifest removal overrides were necessary.
 - Added `make test-location-manifests`, also required by `make test`, to check every flavor/build type's merged manifest through AGP artifact providers. It rejects Android location permissions (including background, media, and foreground-service location), location hardware features, the deleted activity/aliases, and location foreground-service types.
-- Verification: both Fairvoice debug and release merged manifests passed. Controlled fixtures confirmed rejection of forbidden declarations and acceptance of a clean manifest. PMD and Checkstyle passed. `make test flavor=Fairvoice` and `make assemble-all-debug` remain blocked by missing SDK platform 36/build tools 36.0.0 and unaccepted licenses. JVM tests, packaged APK manifest inspection, and device smoke tests remain pending in a configured Android environment. Location-only resources and capability documentation remain for step 3.
+- Verification: both Fairvoice debug and release merged manifests passed. Controlled fixtures confirmed rejection of forbidden declarations and acceptance of a clean manifest. PMD and Checkstyle passed. `make test flavor=Fairvoice` and `make assemble-all-debug` remain blocked by missing SDK platform 36/build tools 36.0.0 and unaccepted licenses. JVM tests, packaged APK manifest inspection, and device smoke tests remain pending in a configured Android environment. Location-only resources and capability documentation were subsequently removed or updated in step 3.
 
 ### 3. Remove location-only resources and documentation
 
