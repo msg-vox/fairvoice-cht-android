@@ -16,6 +16,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,7 +26,11 @@ import android.app.Application;
 import android.content.Intent;
 import android.net.Uri;
 import android.view.View;
+import android.webkit.GeolocationPermissions;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
+
+import java.util.Map;
 
 import androidx.core.content.ContextCompat;
 import androidx.test.core.app.ApplicationProvider;
@@ -45,6 +50,10 @@ import org.junit.runners.model.Statement;
 import org.mockito.MockedStatic;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.shadows.ShadowActivity;
+import org.robolectric.shadows.ShadowWebView;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 
 @RunWith(RobolectricTestRunner.class)
 public class EmbeddedBrowserActivityTest {
@@ -69,6 +78,61 @@ public class EmbeddedBrowserActivityTest {
 
 	@Rule
 	public TestRule ruleChain = RuleChain.outerRule(new WorkManagerInitRule()).around(scenarioRule);
+
+	@Implements(WebView.class)
+	public static class GeolocationCheckingWebView extends ShadowWebView {
+		private WebSettings trackedSettings;
+
+		@Override
+		@Implementation
+		protected WebSettings getSettings() {
+			if (trackedSettings == null) {
+				trackedSettings = spy(super.getSettings());
+			}
+			return trackedSettings;
+		}
+
+		private void verifyGeolocationDisabled() {
+			verify(getSettings()).setGeolocationEnabled(false);
+			verify(getSettings(), never()).setGeolocationEnabled(true);
+		}
+
+		@Override
+		@Implementation
+		protected void loadUrl(String url) {
+			verifyGeolocationDisabled();
+			super.loadUrl(url);
+		}
+
+		@Override
+		@Implementation
+		protected void loadUrl(String url, Map<String, String> additionalHttpHeaders) {
+			verifyGeolocationDisabled();
+			super.loadUrl(url, additionalHttpHeaders);
+		}
+	}
+
+	@Test
+	@Config(shadows = GeolocationCheckingWebView.class)
+	public void geolocationIsDisabledBeforeNavigation() {
+		scenarioRule.getScenario().onActivity(activity -> {
+			WebView webView = activity.findViewById(R.id.wbvMain);
+			verify(webView.getSettings()).setGeolocationEnabled(false);
+			activity.onNewIntent(new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")));
+			verify(webView.getSettings(), never()).setGeolocationEnabled(true);
+		});
+	}
+
+	@Test
+	public void geolocationPromptDeniesWithoutRememberingDecision() {
+		scenarioRule.getScenario().onActivity(activity -> {
+			WebView webView = activity.findViewById(R.id.wbvMain);
+			GeolocationPermissions.Callback callback = mock(GeolocationPermissions.Callback.class);
+			String origin = "https://example.com";
+			shadowOf(webView).getWebChromeClient().onGeolocationPermissionsShowPrompt(origin, callback);
+			verify(callback).invoke(origin, false, false);
+		});
+	}
 
 	@Test
 	public void isMigrationRunning_returnsFlagCorrectly() {
