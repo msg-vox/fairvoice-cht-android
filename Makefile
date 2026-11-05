@@ -94,7 +94,10 @@ spotbugs:
 lint: pmd checkstyle spotbugs
 	${GRADLE} ${GRADLE_OPTS} lint${flavor}Debug
 
-test: lint
+test-location-manifests:
+	${GRADLE} ${GRADLE_OPTS} verifyLocationManifests
+
+test: lint test-location-manifests
 	${GRADLE} ${GRADLE_OPTS} test
 
 test-coverage:

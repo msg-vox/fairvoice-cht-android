@@ -1,3 +1,5 @@
+import javax.xml.parsers.DocumentBuilderFactory
+import com.android.build.api.artifact.SingleArtifact
 import com.github.spotbugs.snom.Confidence
 import com.github.spotbugs.snom.Effort
 
@@ -274,4 +276,51 @@ dependencies {
   androidTestImplementation 'androidx.test:rules:1.7.0'
   androidTestImplementation 'androidx.test:core:1.7.0'
   androidTestImplementation 'org.hamcrest:hamcrest-library:2.2'
+}
+
+abstract class VerifyLocationManifest extends DefaultTask {
+  @InputFile
+  abstract RegularFileProperty getManifestFile()
+
+  @TaskAction
+  void verifyManifest() {
+    def factory = DocumentBuilderFactory.newInstance()
+    factory.setNamespaceAware(true)
+    factory.setFeature('http://apache.org/xml/features/disallow-doctype-decl', true)
+    def manifest = manifestFile.get().asFile
+    def elements = factory.newDocumentBuilder().parse(manifest).getElementsByTagName('*')
+    def androidNamespace = 'http://schemas.android.com/apk/res/android'
+    def violations = []
+    for (int i = 0; i < elements.length; i++) {
+      def element = elements.item(i)
+      def name = element.getAttributeNS(androidNamespace, 'name')
+      def locationPermission = element.tagName.startsWith('uses-permission') &&
+        name.startsWith('android.permission.') && name.contains('LOCATION')
+      def locationFeature = element.tagName == 'uses-feature' && name.startsWith('android.hardware.location')
+      def removedActivity = element.tagName in ['activity', 'activity-alias'] &&
+        ([name, element.getAttributeNS(androidNamespace, 'targetActivity')].any {
+          it == 'RequestLocationPermissionActivity' || it.endsWith('.RequestLocationPermissionActivity')
+        })
+      def locationService = element.tagName == 'service' &&
+        element.getAttributeNS(androidNamespace, 'foregroundServiceType').tokenize('|').contains('location')
+      if (locationPermission || locationFeature || removedActivity || locationService) {
+        violations.add("${element.tagName}: ${name}")
+      }
+    }
+    if (!violations.empty) {
+      throw new GradleException("Location declarations in ${manifest}: ${violations.join(', ')}")
+    }
+  }
+}
+
+tasks.register('verifyLocationManifests') {
+  group = 'verification'
+  description = 'Rejects location declarations in merged manifests for every flavor and build type.'
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+  def verifyVariant = tasks.register("verify${variant.name.capitalize()}LocationManifest", VerifyLocationManifest) {
+    manifestFile.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST.INSTANCE))
+  }
+  tasks.named('verifyLocationManifests').configure { dependsOn verifyVariant }
 }
