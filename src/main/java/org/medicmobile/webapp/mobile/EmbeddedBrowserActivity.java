@@ -1,8 +1,5 @@
 package org.medicmobile.webapp.mobile;
 
-import static android.Manifest.permission.ACCESS_COARSE_LOCATION;
-import static android.Manifest.permission.ACCESS_FINE_LOCATION;
-import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static org.medicmobile.webapp.mobile.BuildConfig.DEBUG;
 import static org.medicmobile.webapp.mobile.MedicLog.error;
 import static org.medicmobile.webapp.mobile.MedicLog.log;
@@ -265,9 +262,6 @@ public class EmbeddedBrowserActivity extends Activity {
 				case ACCESS_STORAGE_PERMISSION:
 					processStoragePermissionResult(resultCode, intent);
 					return;
-				case ACCESS_LOCATION_PERMISSION:
-					locationRequestResolved();
-					return;
 				case ACCESS_SEND_SMS_PERMISSION:
 					this.smsSender.resumeProcess(resultCode);
 					return;
@@ -345,28 +339,7 @@ public class EmbeddedBrowserActivity extends Activity {
 		isMigrationRunning = migrationRunning;
 	}
 
-	public boolean getLocationPermissions() {
-		boolean hasFineLocation = ContextCompat.checkSelfPermission(this, ACCESS_FINE_LOCATION) == PERMISSION_GRANTED;
-		boolean hasCoarseLocation = ContextCompat.checkSelfPermission(this, ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED;
-
-		if (hasFineLocation && hasCoarseLocation) {
-			trace(this, "getLocationPermissions() :: Fine and Coarse location already granted");
-			return true;
-		}
-
-		trace(this, "getLocationPermissions() :: Fine or Coarse location not granted before, requesting access...");
-		startActivityForResult(
-			new Intent(this, RequestLocationPermissionActivity.class),
-			RequestCode.ACCESS_LOCATION_PERMISSION.getCode()
-		);
-		return false;
-	}
-
 //> PRIVATE HELPERS
-	private void locationRequestResolved() {
-		evaluateJavascript("window.CHTCore.AndroidApi.v1.locationPermissionRequestResolved();");
-	}
-
 	private void processChtExternalAppResult(int resultCode, Intent intentData) {
 		String script = this.chtExternalAppHandler.processResult(resultCode, intentData);
 		trace(this, "ChtExternalAppHandler :: Executing JavaScript: %s", script);
@@ -501,7 +474,6 @@ public class EmbeddedBrowserActivity extends Activity {
 
 //> ENUMS
 	public enum RequestCode {
-		ACCESS_LOCATION_PERMISSION(100),
 		ACCESS_STORAGE_PERMISSION(101),
 		ACCESS_SEND_SMS_PERMISSION(102),
 		CHT_EXTERNAL_APP_ACTIVITY(103),

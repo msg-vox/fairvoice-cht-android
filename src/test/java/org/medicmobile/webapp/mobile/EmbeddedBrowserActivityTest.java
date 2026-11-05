@@ -1,11 +1,7 @@
 package org.medicmobile.webapp.mobile;
 
-import static android.Manifest.permission.ACCESS_COARSE_LOCATION;
-import static android.Manifest.permission.ACCESS_FINE_LOCATION;
 import static android.app.Activity.RESULT_CANCELED;
 import static android.app.Activity.RESULT_OK;
-import static android.content.pm.PackageManager.PERMISSION_DENIED;
-import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeTrue;
@@ -31,11 +27,10 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 
 import java.util.Map;
+import java.lang.reflect.Method;
 
-import androidx.core.content.ContextCompat;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.espresso.intent.Intents;
-import androidx.test.espresso.intent.matcher.IntentMatchers;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.work.Configuration;
 import androidx.work.testing.WorkManagerTestInitHelper;
@@ -135,6 +130,23 @@ public class EmbeddedBrowserActivityTest {
 	}
 
 	@Test
+	public void locationPermissionMethodIsAbsentFromJavascriptBridge() {
+		for (Method method : MedicAndroidJavascript.class.getMethods()) {
+			assertFalse("Location permission method must not be exposed", "getLocationPermissions".equals(method.getName()));
+		}
+	}
+
+	@Test
+	public void remainingRequestCodesKeepTheirValues() {
+		assertFalse(RequestCode.valueOf(100).isPresent());
+		assertEquals(101, RequestCode.ACCESS_STORAGE_PERMISSION.getCode());
+		assertEquals(102, RequestCode.ACCESS_SEND_SMS_PERMISSION.getCode());
+		assertEquals(103, RequestCode.CHT_EXTERNAL_APP_ACTIVITY.getCode());
+		assertEquals(104, RequestCode.GRAB_MRDT_PHOTO_ACTIVITY.getCode());
+		assertEquals(105, RequestCode.FILE_PICKER_ACTIVITY.getCode());
+	}
+
+	@Test
 	public void isMigrationRunning_returnsFlagCorrectly() {
 		scenarioRule
 			.getScenario()
@@ -145,83 +157,6 @@ public class EmbeddedBrowserActivityTest {
 				embeddedBrowserActivity.setMigrationRunning(false);
 				assertFalse(embeddedBrowserActivity.isMigrationRunning());
 			});
-	}
-
-	@Test
-	public void getLocationPermissions_withPermissionsGranted_returnsTrue() {
-		try(
-			MockedStatic<ContextCompat> contextCompatMock = mockStatic(ContextCompat.class);
-			MockedStatic<MedicLog> medicLogMock = mockStatic(MedicLog.class);
-		) {
-			contextCompatMock.when(() -> ContextCompat.checkSelfPermission(any(), eq(ACCESS_FINE_LOCATION))).thenReturn(PERMISSION_GRANTED);
-			contextCompatMock.when(() -> ContextCompat.checkSelfPermission(any(), eq(ACCESS_COARSE_LOCATION))).thenReturn(PERMISSION_GRANTED);
-
-			scenarioRule
-				.getScenario()
-				.onActivity(embeddedBrowserActivity -> {
-					assertTrue(embeddedBrowserActivity.getLocationPermissions());
-					Intents.times(0);
-
-					medicLogMock.verify(() -> MedicLog.trace(
-						eq(embeddedBrowserActivity),
-						eq("getLocationPermissions() :: Fine and Coarse location already granted")
-					));
-				});
-		}
-	}
-
-	@Test
-	public void getLocationPermissions_with_COARSE_PermissionsGranted() {
-		try(
-			MockedStatic<ContextCompat> contextCompatMock = mockStatic(ContextCompat.class);
-			MockedStatic<MedicLog> medicLogMock = mockStatic(MedicLog.class);
-		) {
-			contextCompatMock.when(() -> ContextCompat.checkSelfPermission(any(), eq(ACCESS_FINE_LOCATION))).thenReturn(PERMISSION_DENIED);
-			contextCompatMock.when(() -> ContextCompat.checkSelfPermission(any(), eq(ACCESS_COARSE_LOCATION))).thenReturn(PERMISSION_GRANTED);
-
-			scenarioRule
-				.getScenario()
-				.onActivity(embeddedBrowserActivity -> {
-					Intents.init();
-
-					assertFalse(embeddedBrowserActivity.getLocationPermissions());
-
-					Intents.intended(IntentMatchers.hasComponent(RequestLocationPermissionActivity.class.getName()));
-					medicLogMock.verify(() -> MedicLog.trace(
-						eq(embeddedBrowserActivity),
-						eq("getLocationPermissions() :: Fine or Coarse location not granted before, requesting access...")
-					));
-
-					Intents.release();
-				});
-		}
-	}
-
-	@Test
-	public void getLocationPermissions_withPermissionsDenied_returnsFalse() {
-		try(
-			MockedStatic<ContextCompat> contextCompatMock = mockStatic(ContextCompat.class);
-			MockedStatic<MedicLog> medicLogMock = mockStatic(MedicLog.class);
-		) {
-			contextCompatMock.when(() -> ContextCompat.checkSelfPermission(any(), eq(ACCESS_FINE_LOCATION))).thenReturn(PERMISSION_DENIED);
-			contextCompatMock.when(() -> ContextCompat.checkSelfPermission(any(), eq(ACCESS_COARSE_LOCATION))).thenReturn(PERMISSION_DENIED);
-
-			scenarioRule
-				.getScenario()
-				.onActivity(embeddedBrowserActivity -> {
-					Intents.init();
-
-					assertFalse(embeddedBrowserActivity.getLocationPermissions());
-
-					Intents.intended(IntentMatchers.hasComponent(RequestLocationPermissionActivity.class.getName()));
-					medicLogMock.verify(() -> MedicLog.trace(
-						eq(embeddedBrowserActivity),
-						eq("getLocationPermissions() :: Fine or Coarse location not granted before, requesting access...")
-					));
-
-					Intents.release();
-				});
-		}
 	}
 
 	@Test

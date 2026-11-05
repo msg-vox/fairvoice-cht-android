@@ -121,11 +121,6 @@ public class MedicAndroidJavascript {
 	}
 
 	@android.webkit.JavascriptInterface
-	public boolean getLocationPermissions() {
-		return this.parent.getLocationPermissions();
-	}
-
-	@android.webkit.JavascriptInterface
 	public void datePicker(final String targetElement) {
 		try {
 			datePicker(targetElement, Calendar.getInstance());
