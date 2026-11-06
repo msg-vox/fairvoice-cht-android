@@ -56,14 +56,11 @@ Information is used to:
 
 - authenticate users and provide access to the correct project;
 - collect, manage, and analyse survey responses;
-- detect potentially fraudulent survey submissions;
 - provide survey-related notifications;
 - maintain, secure, and troubleshoot Fairvoice; and
 - respond to support enquiries and privacy requests.
 
 **Project uses of survey results.** Fairtrade Foundation, Fairtrade Africa, and Fairtrade/NAPP use survey results from their respective projects for the purposes explained to participants for their project, such as research, understanding participants’ experiences, evaluating activities, and improving programmes. Some projects may also use results for educational and promotional work, communications, fundraising, or commercial purposes, including use by commercial partners. Any such uses and whether results will be identifiable, aggregated, or anonymised must be explained in the project-specific information before participation; they do not apply automatically to every survey.
-
-Backend fraud-detection checks may flag responses after collection; they do not restrict user accounts. These checks do not use location information.
 
 **Fairvoice does not require or request location permission to complete surveys.**
 
@@ -108,7 +105,6 @@ Clearing app storage or uninstalling Fairvoice does not delete information alrea
 We keep information for the periods below, unless it is deleted earlier following a privacy request:
 
 - **Survey responses and demographics:** survey answers and associated survey identifiers, including any age, age range, gender, and work role provided, are retained for the duration of the project survey and deleted **three months after the project survey closes**.
-- **Fraud-detection records:** fraud-detection flags are deleted with the related survey responses, **three months after the project survey closes**.
 - **Account information and phone numbers:** account records and phone numbers are kept while project access is needed and deleted **within three months after that access ends**, including when the project closes.
 - **Authentication information:** verification codes expire after use or at the end of their validity period and are removed from active authentication records **within 24 hours**. Session credentials are kept until they expire or are revoked. Authentication event logs follow the technical-log retention period below.
 - **Technical and diagnostic information:** connection, application, server, and authentication event logs, including any IP addresses and app, device, operating-system, or network information they contain, are kept for **up to 90 days**.
@@ -129,11 +125,11 @@ You can request access to, correction of, or deletion of your account or persona
 
 For a deletion request, tell us that you want to delete your Fairvoice account or particular personal information, and provide your project and the phone number or username used for your account. Do not send passwords or SMS verification codes. We may ask for additional information needed to verify your identity and locate the relevant records. Msg-vox Ltd will coordinate the request with the responsible organisation (Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP).
 
-**What account deletion covers.** Once your request is verified and approved by the responsible organisation (Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP), we delete your account, phone number, authentication credentials, and associated personal information from active systems, including survey responses, demographics, and fraud-detection records linked to you, subject to the limited exceptions below. Account deletion ends your access to Fairvoice; it does not simply disable or freeze your account. We aim to complete deletion **within 30 days of verifying your request** and will tell you when it is complete or explain any delay.
+**What account deletion covers.** Once your request is verified and approved by the responsible organisation (Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP), we delete your account, phone number, authentication credentials, and associated personal information from active systems, including survey responses and demographics linked to you, subject to the limited exceptions below. Account deletion ends your access to Fairvoice; it does not simply disable or freeze your account. We aim to complete deletion **within 30 days of verifying your request** and will tell you when it is complete or explain any delay.
 
 Deleting a community researcher's account does not automatically delete information about other people that the researcher collected on their behalf. We assess that information separately with the responsible organisation (Fairtrade Foundation, Fairtrade Africa, or Fairtrade/NAPP). Survey results that have already been irreversibly anonymised and can no longer be linked to you may be retained.
 
-**Limited retention after a request.** We keep a minimal record of your request and its outcome for **12 months after resolution** to document how it was handled. Technical or authentication logs needed for security and fraud investigation may remain for the remainder of their **90-day retention period**, with access restricted to that purpose. If specific information must be kept to meet a legal obligation or resolve a legal claim, we retain only what is necessary for that purpose and delete it when that need ends. We will explain any such retention and its expected duration or deletion criteria when responding to your request, unless legally prohibited from doing so.
+**Limited retention after a request.** We keep a minimal record of your request and its outcome for **12 months after resolution** to document how it was handled. Technical or authentication logs needed for security investigation may remain for the remainder of their **90-day retention period**, with access restricted to that purpose. If specific information must be kept to meet a legal obligation or resolve a legal claim, we retain only what is necessary for that purpose and delete it when that need ends. We will explain any such retention and its expected duration or deletion criteria when responding to your request, unless legally prohibited from doing so.
 
 Deleted information is removed from isolated encrypted backups **90 days after deletion from active systems**, as described above. Deletion from our servers does not clear copies already stored on your device; you can remove those by clearing app storage or uninstalling Fairvoice.
 
