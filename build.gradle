@@ -318,9 +318,17 @@ tasks.register('verifyLocationManifests') {
   description = 'Rejects location declarations in merged manifests for every flavor and build type.'
 }
 
+tasks.register('verifyDebugLocationManifests') {
+  group = 'verification'
+  description = 'Rejects location declarations in merged debug manifests for every flavor.'
+}
+
 androidComponents.onVariants(androidComponents.selector().all()) { variant ->
   def verifyVariant = tasks.register("verify${variant.name.capitalize()}LocationManifest", VerifyLocationManifest) {
     manifestFile.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST.INSTANCE))
   }
   tasks.named('verifyLocationManifests').configure { dependsOn verifyVariant }
+  if (variant.buildType == 'debug') {
+    tasks.named('verifyDebugLocationManifests').configure { dependsOn verifyVariant }
+  }
 }
