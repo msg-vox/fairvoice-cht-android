@@ -139,7 +139,7 @@ public class UrlHandlerTest {
 	@Test
 	public void shouldNotStartFairvoiceOidcFromSmsIdpAlone() {
 		handler = new UrlHandler(parentActivity, settingsStore, true);
-		when(webResourceRequest.getUrl()).thenReturn(Uri.parse("https://sms-idp.fairvoice.net/login"));
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse("https://users-cote.fairvoice.net/login"));
 
 		assertTrue(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
 		verify(parentActivity, times(0)).setNativeBridgeEnabled(false);
@@ -174,7 +174,7 @@ public class UrlHandlerTest {
 	public void mainFrameHttpErrorReleasesLoginOverlay() {
 		FairvoiceLoginCoordinator coordinator = mock(FairvoiceLoginCoordinator.class);
 		handler = new UrlHandler(parentActivity, settingsStore, coordinator);
-		String url = "https://sms-idp.fairvoice.net/sms-idp/login/start";
+		String url = "https://users-cote.fairvoice.net/sms-idp/login/start";
 		when(webResourceRequest.getUrl()).thenReturn(Uri.parse(url));
 		when(webResourceRequest.isForMainFrame()).thenReturn(true);
 		handler.onReceivedHttpError(webView, webResourceRequest, mock(WebResourceResponse.class));
@@ -185,7 +185,7 @@ public class UrlHandlerTest {
 	public void mainFrameNetworkErrorReleasesLoginOverlay() {
 		FairvoiceLoginCoordinator coordinator = mock(FairvoiceLoginCoordinator.class);
 		handler = new UrlHandler(parentActivity, settingsStore, coordinator);
-		String url = "https://sms-idp.fairvoice.net/sms-idp/login/start";
+		String url = "https://users-cote.fairvoice.net/sms-idp/login/start";
 		when(webResourceRequest.getUrl()).thenReturn(Uri.parse(url));
 		when(webResourceRequest.isForMainFrame()).thenReturn(true);
 		WebResourceError error = mock(WebResourceError.class);
@@ -248,7 +248,7 @@ public class UrlHandlerTest {
 			assertTrue(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
 		}
 		settings.select(settings.routing.manual, false);
-		when(webResourceRequest.getUrl()).thenReturn(Uri.parse("https://sms-idp.fairvoice.net/sms-idp/authorize"));
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse("https://users-cote.fairvoice.net/sms-idp/authorize"));
 		assertTrue(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
 	}
 
