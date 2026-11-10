@@ -9,7 +9,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Resources;
+
+import androidx.test.core.app.ApplicationProvider;
 import android.net.Uri;
 
 import org.junit.Before;
@@ -35,6 +41,46 @@ public class SettingsStoreTest {
 
 		settingsStore = mock(SettingsStore.class, mockSettings);
 		when(settingsStore.getAppUrl()).thenReturn(APP_URL);
+	}
+
+	@Test
+	public void emptyEndpointPreservesUnbrandedStartupWithAndWithoutSavedServer() {
+		assertNonRoutingStartup("", null, true, SettingsDialogActivity.class);
+		assertNonRoutingStartup("", "https://configured.example", true, EmbeddedBrowserActivity.class);
+	}
+
+	@Test
+	public void emptyEndpointPreservesBrandedStartup() {
+		assertNonRoutingStartup("brand.example", null, false, EmbeddedBrowserActivity.class);
+	}
+
+	private void assertNonRoutingStartup(String host, String savedUrl, boolean configurable, Class<?> destination) {
+		Context context = ApplicationProvider.getApplicationContext();
+		SharedPreferences preferences = context.getSharedPreferences("non-routing-startup", Context.MODE_PRIVATE);
+		preferences.edit().clear().putString("app-url", savedUrl).commit();
+		Activity activity = mock(Activity.class);
+		Resources resources = mock(Resources.class);
+		when(activity.getString(R.string.login_routing_url)).thenReturn("");
+		when(activity.getResources()).thenReturn(resources);
+		when(activity.getSharedPreferences(SettingsStore.class.getName(), Context.MODE_PRIVATE)).thenReturn(preferences);
+		when(resources.getString(R.string.app_host)).thenReturn(host);
+		when(resources.getString(R.string.scheme)).thenReturn("https");
+		when(resources.getBoolean(R.bool.allowCustomHosts)).thenReturn(true);
+		try (org.mockito.MockedStatic<LoginRouting> routing = org.mockito.Mockito.mockStatic(LoginRouting.class);
+			org.mockito.MockedStatic<LoginRoutingRepository> repository = org.mockito.Mockito.mockStatic(LoginRoutingRepository.class)) {
+			// The upstream unbranded and ordinary branded resources have empty routing XML.
+			routing.when(() -> LoginRouting.load(activity)).thenReturn(null);
+			SettingsStore store = SettingsStore.in(activity);
+			assertEquals(configurable, store.allowsConfiguration());
+			assertFalse(store.isRoutingUnavailable());
+			assertEquals(configurable ? savedUrl : "https://" + host, store.getAppUrl());
+			Utils.startAppActivityChain(activity);
+			org.mockito.ArgumentCaptor<Intent> intent = org.mockito.ArgumentCaptor.forClass(Intent.class);
+			org.mockito.Mockito.verify(activity).startActivity(intent.capture());
+			assertEquals(destination.getName(), intent.getValue().getComponent().getClassName());
+			assertEquals(savedUrl, preferences.getString("app-url", null));
+			repository.verifyNoInteractions();
+		}
 	}
 
 	@Test

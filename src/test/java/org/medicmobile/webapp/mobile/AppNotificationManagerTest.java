@@ -202,6 +202,28 @@ public class AppNotificationManagerTest {
 			Shadows.shadowOf(notification.contentIntent).getSavedIntent().getDataString());
 	}
 
+	@Test
+	public void nonRoutingNotificationsKeepTheirConfiguredDestinationWithoutFetching() throws JSONException {
+		Context context = RuntimeEnvironment.getApplication();
+		android.content.SharedPreferences preferences = context.getSharedPreferences("non-routing-notifications", Context.MODE_PRIVATE);
+		preferences.edit().clear().putString("app-url", "https://configured.example").commit();
+		SettingsStore[] stores = { new UnbrandedSettingsStore(preferences, true),
+			new BrandedSettingsStore(preferences, "https://brand.example") };
+		try (org.mockito.MockedStatic<LoginRoutingRepository> repository = org.mockito.Mockito.mockStatic(LoginRoutingRepository.class)) {
+			for (SettingsStore store : stores) {
+				appDataStore.saveLongBlocking(AppNotificationManager.LATEST_NOTIFICATION_TIMESTAMP_KEY, 0L);
+				AppNotificationManager manager = new AppNotificationManager(context, store);
+				manager.showNotificationsFromJsArray("[" + getJSTaskNotificationString(startOfDay, startOfDay, startOfDay) + "]");
+				android.app.Notification notification = shadowNotificationManager.getAllNotifications().get(0);
+				assertEquals(store.getAppUrl() + "/#/tasks",
+					Shadows.shadowOf(notification.contentIntent).getSavedIntent().getDataString());
+				manager.cancelAllNotifications();
+			}
+			assertEquals("https://configured.example", preferences.getString("app-url", null));
+			repository.verifyNoInteractions();
+		}
+	}
+
 	private void useBlockingDataStoreGet() {
 		doAnswer(invocation -> {
 			appDataStore.saveLongBlocking(AppNotificationManager.LATEST_NOTIFICATION_TIMESTAMP_KEY, invocation.getArgument(0));
