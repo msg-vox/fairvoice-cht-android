@@ -21,6 +21,12 @@ public class StartupActivity extends Activity {
 
 	private void configureAndStartNextActivity() {
 		configureHttpUseragent();
+		if (SettingsStore.in(this).isRoutingUnavailable()) {
+			android.widget.TextView message = new android.widget.TextView(this);
+			message.setText("Login routing unavailable");
+			setContentView(message);
+			return;
+		}
 
 		if (hasEnoughFreeSpace()) {
 			startAppActivityChain(this);

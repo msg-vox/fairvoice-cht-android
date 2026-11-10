@@ -86,6 +86,11 @@ public class EmbeddedBrowserActivity extends Activity {
 		}
 
 		this.settings = SettingsStore.in(this);
+		if (settings.isRoutingUnavailable()) {
+			startActivity(new android.content.Intent(this, StartupActivity.class));
+			finish();
+			return;
+		}
 		this.appUrl = settings.getAppUrl();
 		if (settings instanceof RoutedSettingsStore) {
 			fairvoiceLoginCoordinator = new FairvoiceLoginCoordinator((RoutedSettingsStore) settings);

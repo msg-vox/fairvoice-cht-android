@@ -64,6 +64,23 @@ final class LoginRouting {
 		}
 	}
 
+	String toJson() {
+		try {
+			org.json.JSONArray entries = new org.json.JSONArray();
+			for (Backend backend : backends.values()) {
+				entries.put(new org.json.JSONObject().put("id", backend.id).put("origin", backend.origin)
+					.put("loginPath", backend.loginPath).put("provider", backend.provider)
+					.put("authOrigin", backend.authOrigin).put("smsOrigin", backend.smsOrigin));
+			}
+			org.json.JSONArray codes = new org.json.JSONArray();
+			for (Map.Entry<String, String> route : routes.entrySet()) {
+				codes.put(new org.json.JSONObject().put("callingCode", route.getKey()).put("backend", route.getValue()));
+			}
+			return new org.json.JSONObject().put("schemaVersion", 1).put("manual", manual.id)
+				.put("backends", entries).put("routes", codes).toString();
+		} catch (org.json.JSONException exception) { throw new IllegalStateException(exception); }
+	}
+
 	Backend backend(String id) { return backends.get(id); }
 
 	Backend resolve(String number) {

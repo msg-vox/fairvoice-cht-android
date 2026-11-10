@@ -11,8 +11,35 @@ final class RoutedSettingsStore extends BrandedSettingsStore {
 	RoutedSettingsStore(SharedPreferences preferences, LoginRouting routing) {
 		super(preferences, routing.manual.origin);
 		this.preferences = preferences;
-		this.routing = routing;
+		this.routing = savedRouting(preferences, routing);
 		if (!hasSelection()) { clearSelection(); }
+	}
+
+	private static LoginRouting savedRouting(SharedPreferences preferences, LoginRouting fallback) {
+		String saved = preferences.getString("login-session-routing", null);
+		if (saved == null) { return fallback; }
+		try { return LoginRouting.parseJson(saved); }
+		catch (IllegalArgumentException exception) { return fallback; }
+	}
+
+	static RoutedSettingsStore dynamic(SharedPreferences preferences, LoginRouting legacy) {
+		boolean saved = preferences.contains("login-session-routing");
+		if (saved) {
+			try { legacy = LoginRouting.parseJson(preferences.getString("login-session-routing", null)); }
+			catch (IllegalArgumentException exception) { return null; }
+		}
+		if (!saved && (legacy == null || preferences.getBoolean("login-pending", false))) { return null; }
+		if (legacy == null) { return null; }
+		LoginRouting.Backend backend = legacy.backend(preferences.getString("login-backend", null));
+		String method = preferences.getString("login-method", null);
+		if (backend == null || !("manual".equals(method) && backend == legacy.manual
+			|| "automatic".equals(method) && backend.provider != null)) { return null; }
+		RoutedSettingsStore store = new RoutedSettingsStore(preferences, legacy);
+		if (!store.hasSelection()) { return null; }
+		if (!saved && !preferences.edit().putString("login-session-routing", legacy.toJson()).commit()) {
+			return null;
+		}
+		return store;
 	}
 
 	boolean hasSelection() {
@@ -28,20 +55,25 @@ final class RoutedSettingsStore extends BrandedSettingsStore {
 
 	boolean isLoginPending() { return preferences.getBoolean("login-pending", false); }
 
-	void markAuthenticated() { preferences.edit().putBoolean("login-pending", false).apply(); }
+	void markAuthenticated() {
+		if (!preferences.edit().putBoolean("login-pending", false).commit()) {
+			throw new IllegalStateException("Failed to save login completion");
+		}
+	}
 
 	void select(LoginRouting.Backend backend, boolean automatic) {
 		if (routing.backend(backend.id) != backend || (automatic ? backend.provider == null : backend != routing.manual)) {
 			throw new IllegalArgumentException("Invalid login selection");
 		}
 		preferences.edit().putString("login-backend", backend.id)
+			.putString("login-session-routing", routing.toJson())
 			.putString("login-method", automatic ? "automatic" : "manual").putBoolean("login-pending", true)
-			.remove("last-url").remove("last-url-time-ms").apply();
+			.remove("last-url").remove("last-url-time-ms").commit();
 	}
 
 	void clearSelection() {
-		preferences.edit().remove("login-backend").remove("login-method").remove("login-pending")
-			.remove("last-url").remove("last-url-time-ms").apply();
+		preferences.edit().remove("login-session-routing").remove("login-backend").remove("login-method").remove("login-pending")
+			.remove("last-url").remove("last-url-time-ms").commit();
 	}
 
 	@Override public String getAppUrl() { return selected().origin; }

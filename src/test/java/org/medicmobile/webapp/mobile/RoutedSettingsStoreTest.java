@@ -36,4 +36,25 @@ public class RoutedSettingsStoreTest {
 		prefs.edit().putString("login-backend", "removed").commit();
 		assertFalse(new RoutedSettingsStore(prefs, routing).hasSelection());
 	}
+
+	@Test public void dynamicMigrationRequiresCompletedValidSelection() throws Exception {
+		Context context = ApplicationProvider.getApplicationContext();
+		SharedPreferences prefs = context.getSharedPreferences("dynamic-session", Context.MODE_PRIVATE);
+		prefs.edit().clear().commit();
+		LoginRouting routing = LoginRoutingTest.configuration();
+		assertNull(RoutedSettingsStore.dynamic(prefs, routing));
+		prefs.edit().putString("login-backend", "cote").putString("login-method", "automatic")
+			.putBoolean("login-pending", true).commit();
+		assertNull(RoutedSettingsStore.dynamic(prefs, routing));
+		prefs.edit().putBoolean("login-pending", false).commit();
+		RoutedSettingsStore migrated = RoutedSettingsStore.dynamic(prefs, routing);
+		assertEquals("https://cote.fairvoice.net", migrated.getAppUrl());
+		assertEquals(migrated.getAppUrl(), RoutedSettingsStore.dynamic(prefs, null).getAppUrl());
+		String snapshot = prefs.getString("login-session-routing", null);
+		assertEquals(snapshot, routing.toJson());
+		assertEquals(snapshot, prefs.getString("login-session-routing", null));
+		prefs.edit().putString("login-session-routing", "broken").commit();
+		assertNull(RoutedSettingsStore.dynamic(prefs, routing));
+		assertEquals("cote", prefs.getString("login-backend", null));
+	}
 }

@@ -107,6 +107,7 @@ public class AppNotificationManager {
 	 * Method is blocking don't run on UI thread
 	 */
 	public void showNotificationsFromJsArray(String jsArrayString) throws JSONException {
+		if (settings.isRoutingUnavailable()) { return; }
 		JSONArray dataArray = Utils.parseJSArrayData(jsArrayString);
 		if (dataArray.length() == 0) {
 			return;

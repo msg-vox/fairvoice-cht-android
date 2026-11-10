@@ -20,6 +20,8 @@ public abstract class SettingsStore {
 		this.prefs = prefs;
 	}
 
+	public boolean isRoutingUnavailable() { return false; }
+
 	public abstract String getAppUrl();
 
 	public String getUrlToLoad(Uri url) {
@@ -93,6 +95,10 @@ public abstract class SettingsStore {
 				Context.MODE_PRIVATE);
 
 		LoginRouting routing = LoginRouting.load(ctx);
+		if (!ctx.getString(R.string.login_routing_url).isEmpty()) {
+			RoutedSettingsStore session = RoutedSettingsStore.dynamic(prefs, routing);
+			return session == null ? new UnavailableRoutingSettingsStore(prefs) : session;
+		}
 		if (routing != null) { return new RoutedSettingsStore(prefs, routing); }
 
 		String appHost = ctx.getResources().getString(R.string.app_host);
@@ -234,5 +240,17 @@ class IllegalSettingsException extends SettingsException {
 			return bob.toString();
 		}
 		return null;
+	}
+}
+
+/** Configured routing without a usable local session; never a branded fallback. */
+class UnavailableRoutingSettingsStore extends SettingsStore {
+	UnavailableRoutingSettingsStore(SharedPreferences preferences) { super(preferences); }
+	@Override public boolean isRoutingUnavailable() { return true; }
+	@Override public String getAppUrl() { return null; }
+	@Override public boolean hasWebappSettings() { return false; }
+	@Override public boolean allowsConfiguration() { return false; }
+	@Override public void update(SharedPreferences.Editor editor, WebappSettings settings) {
+		throw new IllegalStateException("Routing unavailable");
 	}
 }
