@@ -145,8 +145,47 @@ make test-ui-gamma
 
 Completion: all applicable checks pass, the actual Fairvoice endpoint is verified, migration and offline use are demonstrated, and other flavors retain their behavior. If endpoint deployment or device infrastructure is unavailable, report the specific unfinished checks rather than declaring release readiness.
 
+Implementation status (2026-11-10): The available Android unit regression checks are complete; endpoint deployment, Fairvoice opt-in, and device verification remain pending. Step 7 is **not complete or release-ready**. No sms-idp checkout or actual routing endpoint URL was supplied. `src/fairvoice/res/values/strings.xml` has no `login_routing_url` override; Fairvoice still inherits the empty default in `src/main/res/values/strings.xml` and continues using bundled XML. No server deployment or production routing change was made.
+
+Added `LoginRoutingLifecycleTest` to exercise the production fetcher, repository, atomic disk cache, session store, and coordinator together with a controlled injected transport. Publishing a changed table while waiting for an OTP updates the latest cache without changing the active attempt's destination, provider label, or SMS origin. Manual fallback keeps that snapshot; reset revalidates the changed table with its ETag and uses it for the next attempt. A completed session restores its original deployment after a cache update, opens offline without a login preparation request, survives failed reauthentication, and changes only when a replacement is selected. These are Robolectric integration checks, not live HTTPS or device evidence.
+
+Added resource-based regressions for unbranded startup with and without a saved server, ordinary branded startup, and notification destinations for both settings modes. They assert no routing-repository access and preservation of settings. Actual flavor APK regression runs remain unavailable because this checkout's `productFlavors` declares only `fairvoice`; additional flavors were not introduced for testing.
+
+Validation on this checkout:
+
+| Command | Result |
+| --- | --- |
+| `./gradlew testFairvoiceDebugUnitTest` | Passed. The final `make test` rerun includes all 296 unit tests, with zero failures, errors, or skips. |
+| `make lint flavor=Fairvoice` | Passed: PMD, Checkstyle, SpotBugs, and Android lint. Also passed in the final `make test`. |
+| `make test` | Passed after the new tests: 296 tests, all lint checks, and debug location-manifest verification. |
+| `make test-ui` | Cannot run: Gradle task `connectedUnbrandedDebugAndroidTest` does not exist in this Fairvoice-only checkout. |
+| `make test-ui-gamma` | Cannot run: Gradle task `connectedMedicmobilegammaDebugAndroidTest` does not exist in this checkout. |
+| `./gradlew connectedFairvoiceDebugAndroidTest` | Test APK compiled and packaged, then execution failed with `DeviceException: No connected devices!`. Existing provider-script instrumentation was not executed. |
+
+`adb devices -l` reported no devices. The SDK has no emulator or system image installed, and `/dev/kvm` is absent. Live provider-script execution and the controlled HTTPS endpoint lifecycle, device migration/restart, and offline-session scenarios therefore remain unverified on a device.
+
+Reviewed the routing implementation diff from the pre-step-1 revision through step 6: enabling dynamic behavior is resource-driven, with no brand-name checks or deployment host constants added to shared code. The existing phone-number rules, provider/OTP scripts, authentication handshake, and origin-scoped force-login cookie behavior remain unchanged. This step adds tests and handoff documentation only.
+
+Remaining rollout work, in order:
+
+1. Supply the sms-idp source repository and deployment access, and implement/publish the complete [version 1 fixture](src/test/resources/fairvoice-login-routing-v1.json) there as an unauthenticated JSON endpoint with atomic publication and ETag support. Preserve all four backend IDs and provider labels and all four calling-code routes; `44` and `33` initially route to `staging`.
+2. Supply the actual full HTTPS URL and verify normal TLS, an unauthenticated `200` with `application/json` and a valid complete document within the client limits, and a conditional request returning `304` for that document's ETag. No candidate backend sms-idp URL has been substituted for this deployment input.
+3. Only after endpoint verification, add the non-translatable `login_routing_url` override under `src/fairvoice/res/values/strings.xml`. Keep the shared default and every other flavor empty; keep the XML for migration and existing non-dynamic behavior.
+4. Run the existing provider-script instrumentation and routing lifecycle scenarios on a connected device/emulator with a controlled HTTPS endpoint. Demonstrate a published change affecting the next login without rebuilding, a frozen OTP attempt, migration and restart, and an existing completed session remaining usable offline.
+5. Run unbranded, gamma, and another non-routing brand in a checkout defining those variants, then repeat the final command matrix with the verified Fairvoice URL. Record the endpoint and sms-idp deployment revision before calling the rollout complete.
+
 Suggested commit: `feat: enable dynamic login routing for Fairvoice`.
 
 ## Final coding-agent handoff
 
 Report the implementation commits, validation results, actual endpoint configuration, and any external deployment prerequisites still outstanding. Keep `DYNAMIC_LOGIN_ROUTING.md` as the design reference and update this checklist if implementation evidence requires a reviewed design change.
+
+Implementation commit references through this handoff:
+
+- Step 1: `24e45708` — complete fixture and optional endpoint resource.
+- Step 2: `1d5b3565` — versioned JSON parsing.
+- Step 3: `7d5a1bb8` — fetching/cache; resilience follow-up `8d730c54`.
+- Step 4: `f6a2c1da` — session snapshots/migration; durable-write follow-up `634f0bab`.
+- Step 5: `01d3152b` — startup/browser readiness gate.
+- Step 6: `92cb6a69` — login-boundary revalidation and frozen attempts.
+- Step 7 preparation: `6cf53ec4` — rollout lifecycle integration and non-routing regressions. The enablement commit remains pending the external prerequisites above.
