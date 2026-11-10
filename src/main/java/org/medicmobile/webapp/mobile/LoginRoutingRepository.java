@@ -9,8 +9,13 @@ import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import static org.medicmobile.webapp.mobile.MedicLog.warn;
 
@@ -22,7 +27,7 @@ final class LoginRoutingRepository {
 		void write(LoginRoutingFetcher.Document document) throws IOException;
 	}
 
-	enum State { VALID, MISSING, ERROR }
+	enum State { VALID, MISSING, ERROR, CANCELLED }
 
 	static final class Result {
 		final State state;
@@ -38,16 +43,25 @@ final class LoginRoutingRepository {
 		static Result valid(LoginRoutingFetcher.Document document) { return new Result(State.VALID, document, null); }
 		static Result missing() { return new Result(State.MISSING, null, null); }
 		static Result error(String category) { return new Result(State.ERROR, null, category); }
+		static Result cancelled() { return new Result(State.CANCELLED, null, "obsolete"); }
 	}
 
 	interface Listener { void onResult(Result result); }
 
-	/** Caller retains this handle while interested; the repository never retains the listener/activity. */
+	/**
+	 * Caller retains this handle while interested; the repository never retains the listener/activity.
+	 * Delivery is one-shot. cancel() suppresses callbacks not yet claimed, but cannot stop a callback
+	 * already starting on the main executor. Callbacks run without repository or subscription locks.
+	 */
 	static final class Subscription {
 		private Listener listener;
 		Subscription(Listener listener) { this.listener = listener; }
 		synchronized void cancel() { listener = null; }
-		synchronized void deliver(Result result) { if (listener != null) { listener.onResult(result); } }
+		void deliver(Result result) {
+			Listener callback;
+			synchronized (this) { callback = listener; listener = null; }
+			if (callback != null) { callback.onResult(result); }
+		}
 	}
 
 	private static LoginRoutingRepository instance;
@@ -64,6 +78,8 @@ final class LoginRoutingRepository {
 		final String endpoint;
 		final long generation;
 		final List<WeakReference<Subscription>> listeners = new ArrayList<>();
+		boolean delivered;
+		boolean deliveryQueued;
 		Request(String endpoint, long generation) { this.endpoint = endpoint; this.generation = generation; }
 	}
 
@@ -72,8 +88,8 @@ final class LoginRoutingRepository {
 			Handler handler = new Handler(Looper.getMainLooper());
 			instance = new LoginRoutingRepository(new LoginRoutingCache(new File(context.getApplicationContext()
 				.getFilesDir(), "login-routing.json")), new LoginRoutingFetcher(LoginRoutingFetcher::openHttps,
-				Executors.newSingleThreadScheduledExecutor(), SystemClock::elapsedRealtime, Executors.newFixedThreadPool(2)),
-				Executors.newSingleThreadExecutor(), handler::post);
+				deadlineExecutor(), SystemClock::elapsedRealtime, networkExecutor()),
+				workerExecutor(), handler::post);
 		}
 		return instance;
 	}
@@ -85,12 +101,39 @@ final class LoginRoutingRepository {
 		this.main = main;
 	}
 
-	/** Invalidates in-flight work and queued deliveries, including when disabling configuration. */
-	synchronized void configure(String value) {
-		if (value == null ? endpoint == null : value.equals(endpoint)) { return; }
+	/** Idle process-wide workers expire; saturated networking rejects instead of queuing doomed calls. */
+	static ThreadPoolExecutor networkExecutor() {
+		return new ThreadPoolExecutor(0, 2, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
+	}
+
+	static ThreadPoolExecutor workerExecutor() {
+		ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+		executor.allowCoreThreadTimeOut(true);
+		return executor;
+	}
+
+	static ScheduledThreadPoolExecutor deadlineExecutor() {
+		ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1);
+		executor.setKeepAliveTime(30, TimeUnit.SECONDS);
+		executor.allowCoreThreadTimeOut(true);
+		executor.setRemoveOnCancelPolicy(true);
+		return executor;
+	}
+
+	/** Endpoint changes deliver CANCELLED on the main executor, including queued obsolete results. */
+	void configure(String value) {
+		Request obsolete;
+		synchronized (this) { obsolete = configureLocked(value); }
+		if (obsolete != null) { complete(obsolete, Result.cancelled()); }
+	}
+
+	private Request configureLocked(String value) {
+		if (Objects.equals(value, endpoint)) { return null; }
 		endpoint = value;
 		generation.incrementAndGet();
+		Request obsolete = active;
 		active = null;
+		return obsolete;
 	}
 
 	/** Local-only lookup; configured-but-unavailable data is never treated as disabled routing. */
@@ -102,33 +145,38 @@ final class LoginRoutingRepository {
 		} catch (IOException | IllegalArgumentException exception) { return Result.error("cache"); }
 	}
 
-	synchronized Subscription refresh(String value, Listener listener) {
-		configure(value);
+	Subscription refresh(String value, Listener listener) {
 		Subscription subscription = new Subscription(listener);
-		if (active != null) {
-			active.listeners.add(new WeakReference<>(subscription));
-			return subscription;
+		Request obsolete;
+		Request request;
+		boolean start;
+		synchronized (this) {
+			obsolete = configureLocked(value);
+			start = active == null || active.generation != generation.get()
+				|| !Objects.equals(value, active.endpoint);
+			if (start) { active = new Request(value, generation.get()); }
+			request = active;
+			request.listeners.add(new WeakReference<>(subscription));
 		}
-		Request request = new Request(value, generation.get());
-		request.listeners.add(new WeakReference<>(subscription));
-		active = request;
-		try { worker.execute(() -> refresh(request)); }
-		catch (RuntimeException exception) { complete(request, Result.error("execution")); }
+		if (obsolete != null) { complete(obsolete, Result.cancelled()); }
+		if (start) {
+			try { worker.execute(() -> refresh(request)); }
+			catch (RuntimeException exception) { complete(request, Result.error("execution")); }
+			catch (Error failure) { complete(request, Result.error("execution")); throw failure; }
+		}
 		return subscription;
 	}
 
 	private void refresh(Request request) {
-		Result result;
+		Result result = Result.error("execution");
 		try {
+			if (request.generation != generation.get()) { return; }
 			Result local = readLocal(request.endpoint);
 			LoginRoutingFetcher.Document document = fetcher.fetch(request.endpoint, local.document);
 			synchronized (persistenceLock) {
 				if (request.generation != generation.get()) { return; }
 				try { storage.write(document); }
-				catch (IOException exception) {
-					complete(request, Result.error("storage"));
-					return;
-				}
+				catch (IOException exception) { result = Result.error("storage"); return; }
 			}
 			result = Result.valid(document);
 		} catch (IOException exception) {
@@ -137,23 +185,45 @@ final class LoginRoutingRepository {
 			result = Result.error("validation");
 		} catch (RuntimeException exception) {
 			result = Result.error("execution");
+		} finally {
+			// Clean up even if an Error escapes. Fatal failures still propagate to the executor.
+			complete(request, result);
 		}
-		complete(request, result);
 	}
 
-	private synchronized void complete(Request request, Result result) {
-		if (request.generation != generation.get()) { return; }
-		if (result.state == State.ERROR) { warn(this, "Routing refresh failed: %s", result.failure); }
-		main.execute(() -> {
-			synchronized (LoginRoutingRepository.this) {
-				if (request.generation != generation.get() || !request.equals(active)) { return; }
-				active = null;
-				for (WeakReference<Subscription> reference : new ArrayList<>(request.listeners)) {
-					if (request.generation != generation.get()) { return; }
-					Subscription subscription = reference.get();
-					if (subscription != null) { subscription.deliver(result); }
-				}
+	private void complete(Request request, Result result) {
+		synchronized (this) {
+			if (request.delivered || request.deliveryQueued) { return; }
+			request.deliveryQueued = true;
+		}
+		try { main.execute(() -> deliver(request, result)); }
+		catch (RuntimeException | Error failure) {
+			synchronized (this) {
+				if (request.equals(active)) { active = null; }
+				request.deliveryQueued = false;
 			}
-		});
+			throw failure;
+		}
+	}
+
+	private void deliver(Request request, Result result) {
+		List<WeakReference<Subscription>> listeners;
+		synchronized (this) {
+			if (request.delivered) { return; }
+			request.delivered = true;
+			if (request.equals(active)) { active = null; }
+			listeners = new ArrayList<>(request.listeners);
+			request.listeners.clear();
+		}
+		if (request.generation == generation.get() && result.state == State.ERROR) {
+			warn(this, "Routing refresh failed: %s", result.failure);
+		}
+		for (WeakReference<Subscription> reference : listeners) {
+			Subscription subscription = reference.get();
+			if (subscription != null) {
+				try { subscription.deliver(request.generation == generation.get() ? result : Result.cancelled()); }
+				catch (RuntimeException exception) { warn(this, "Routing result listener failed"); }
+			}
+		}
 	}
 }

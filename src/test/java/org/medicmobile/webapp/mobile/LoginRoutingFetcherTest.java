@@ -22,6 +22,7 @@ public class LoginRoutingFetcherTest {
 	final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
 	final ExecutorService network = Executors.newSingleThreadExecutor();
 	final AtomicLong time = new AtomicLong();
+	final java.util.concurrent.ThreadPoolExecutor boundedNetwork = LoginRoutingRepository.networkExecutor();
 
 	static String fixture() throws IOException {
 		return new String(Files.readAllBytes(Paths.get("src/test/resources/fairvoice-login-routing-v1.json")), StandardCharsets.UTF_8);
@@ -49,7 +50,7 @@ public class LoginRoutingFetcherTest {
 		return new LoginRoutingFetcher(transport, timer, time::get, network);
 	}
 
-	@After public void shutdown() { timer.shutdownNow(); network.shutdownNow(); }
+	@After public void shutdown() { timer.shutdownNow(); network.shutdownNow(); boundedNetwork.shutdownNow(); }
 
 	@Test public void validates200AndSendsOnlyMatchingValidator() throws Exception {
 		Response response = new Response(fixture());
@@ -187,11 +188,114 @@ public class LoginRoutingFetcherTest {
 		};
 		long start = System.nanoTime();
 		try {
-			assertThrows(IOException.class, () -> fetcher((url, tag) -> response).fetch(ENDPOINT, null));
+			assertThrows(IOException.class, () -> new LoginRoutingFetcher((url, tag) -> response, timer, time::get, network, 100)
+				.fetch(ENDPOINT, null));
 			long elapsed = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
-			assertTrue("Returned before absolute deadline", elapsed >= LoginRoutingFetcher.DEADLINE_MS - 100);
-			assertTrue("Blocked I/O extended deadline", elapsed < LoginRoutingFetcher.DEADLINE_MS + 3000);
+			assertTrue("Returned before absolute deadline", elapsed >= 75);
+			assertTrue("Blocked I/O extended deadline", elapsed < 2000);
 		} finally { release.countDown(); }
+	}
+
+	@Test public void acceptsHostOnlyEndpointsAndOptionalPathsAndQueries() {
+		for (String endpoint : new String[]{"https://routing.example", "https://routing.example/",
+			"https://routing.example/table.json?version=1"}) {
+			LoginRoutingFetcher.checkEndpoint(endpoint);
+		}
+	}
+
+	@Test public void validatesEntityTagSyntaxAndSizeBeforeCaching() throws Exception {
+		for (String etag : new String[]{"*", "unquoted", "w/\"tag\"", "\"two\"tags\"", "\"space tag\"",
+			"\"tab\t\"", "\"nul\u0000\"", "\"del\u007f\"", "\"unicode\u0100\"",
+			"\"" + "a".repeat(LoginRoutingFetcher.MAX_ETAG_CHARS) + "\""}) {
+			assertThrows(IllegalArgumentException.class, () -> new LoginRoutingFetcher.Document(ENDPOINT, fixture(), etag));
+		}
+		for (String etag : new String[]{null, "\"\"", "\"tag\"", "W/\"tag\"", "\"opaque\u00ff\""}) {
+			assertEquals(etag, new LoginRoutingFetcher.Document(ENDPOINT, fixture(), etag).etag);
+		}
+	}
+
+	@Test public void lateOpenIsClosedWithoutStartingAnotherIoPhase() throws Exception {
+		Response response = new Response(fixture()) {
+			@Override public int status() { fail("Deadline elapsed during open"); return 200; }
+		};
+		assertThrows(IOException.class, () -> fetcher((url, tag) -> {
+			time.set(LoginRoutingFetcher.DEADLINE_MS);
+			return response;
+		}).fetch(ENDPOINT, null));
+		// Wait for the cancelled task to finish cleanup before asserting across threads.
+		network.submit(() -> { }).get(2, java.util.concurrent.TimeUnit.SECONDS);
+		assertTrue(response.closed);
+	}
+
+	@Test public void connectionAndBodyTimeoutsUseOnlyRemainingBudget() throws Exception {
+		java.util.List<Integer> budgets = new java.util.ArrayList<>();
+		Response response = new Response(fixture()) {
+			@Override public void setTimeout(int millis) { budgets.add(millis); }
+			@Override public int status() { time.addAndGet(50); return 200; }
+		};
+		assertNotNull(fetcher((url, tag) -> {
+			time.set(LoginRoutingFetcher.DEADLINE_MS - 100);
+			return response;
+		}).fetch(ENDPOINT, null));
+		assertEquals(Integer.valueOf(100), budgets.get(0));
+		assertEquals(Integer.valueOf(50), budgets.get(1));
+	}
+
+	@Test public void fatalNetworkErrorsAreNotConvertedToTransportFailures() {
+		AssertionError fatal = new AssertionError("fatal network task");
+		assertSame(fatal, assertThrows(AssertionError.class,
+			() -> fetcher((url, tag) -> { throw fatal; }).fetch(ENDPOINT, null)));
+	}
+
+	@Test public void saturatedNetworkStillCompletesEachRepositoryRequestWithoutQueuing() throws Exception {
+		java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+		java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(2);
+		java.util.concurrent.CountDownLatch responsesClosed = new java.util.concurrent.CountDownLatch(2);
+		java.util.concurrent.CountDownLatch retired = new java.util.concurrent.CountDownLatch(2);
+		java.util.concurrent.atomic.AtomicBoolean stalled = new java.util.concurrent.atomic.AtomicBoolean(true);
+		boundedNetwork.setKeepAliveTime(5, java.util.concurrent.TimeUnit.MILLISECONDS);
+		boundedNetwork.setThreadFactory(runnable -> new Thread(() -> {
+			try { runnable.run(); }
+			finally { retired.countDown(); }
+		}));
+		LoginRoutingFetcher fetcher = new LoginRoutingFetcher((url, tag) -> {
+			entered.countDown();
+			boolean released = !stalled.get();
+			while (!released) {
+				try { release.await(); released = true; }
+				catch (InterruptedException exception) { released = false; }
+			}
+			return new Response(fixture()) {
+				@Override public void close() { super.close(); responsesClosed.countDown(); }
+			};
+		}, timer, () -> java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()), boundedNetwork, 100);
+		LoginRoutingRepositoryTest.QueueExecutor worker = new LoginRoutingRepositoryTest.QueueExecutor();
+		LoginRoutingRepositoryTest.QueueExecutor main = new LoginRoutingRepositoryTest.QueueExecutor();
+		LoginRoutingRepositoryTest.MemoryStorage storage = new LoginRoutingRepositoryTest.MemoryStorage();
+		LoginRoutingRepository repository = new LoginRoutingRepository(storage, fetcher, worker, main);
+		java.util.List<LoginRoutingRepository.Result> results = new java.util.ArrayList<>();
+		java.util.List<LoginRoutingRepository.Subscription> subscriptions = new java.util.ArrayList<>();
+		try {
+			for (int attempt = 0; attempt < 4; attempt++) {
+				subscriptions.add(repository.refresh(ENDPOINT, results::add));
+				worker.run(); main.run();
+				assertEquals(attempt + 1, results.size());
+				assertEquals("transport", results.get(attempt).failure);
+			}
+			assertTrue(entered.await(2, java.util.concurrent.TimeUnit.SECONDS));
+			assertEquals(2, boundedNetwork.getLargestPoolSize());
+			assertTrue(boundedNetwork.getQueue().isEmpty());
+			assertNull(storage.value);
+		} finally { release.countDown(); }
+		assertTrue(responsesClosed.await(2, java.util.concurrent.TimeUnit.SECONDS));
+		assertTrue(retired.await(2, java.util.concurrent.TimeUnit.SECONDS));
+		assertNull(storage.value);
+		stalled.set(false);
+		subscriptions.add(repository.refresh(ENDPOINT, results::add));
+		worker.run(); main.run();
+		assertEquals(LoginRoutingRepository.State.VALID, results.get(4).state);
+		assertNotNull(storage.value);
+		for (LoginRoutingRepository.Subscription subscription : subscriptions) { subscription.cancel(); }
 	}
 
 }

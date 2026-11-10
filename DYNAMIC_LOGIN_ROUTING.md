@@ -8,7 +8,7 @@ Preserve offline access for existing authenticated sessions. Require a successfu
 
 ## Configuration and format
 
-Add a `login_routing_url` string resource. An empty value preserves existing flavor behavior. A configured value enables dynamic routing; failure to download must never silently switch that flavor to ordinary branded settings.
+Add a `login_routing_url` string resource. A host-only HTTPS URL is allowed; paths and query strings are optional. An empty value preserves existing flavor behavior. A configured value enables dynamic routing; failure to download must never silently switch that flavor to ordinary branded settings.
 
 Use one complete JSON document containing all destinations currently represented in Fairvoice's XML:
 
@@ -74,9 +74,9 @@ Retain existing free-space checks and domain-verification behavior.
 
 Expose an unauthenticated HTTPS `GET` endpoint returning `application/json`. Send no phone number, OTP, cookies, or login credentials.
 
-Use `ETag` and `If-None-Match` to avoid downloading unchanged documents. Accept `304 Not Modified` only when the corresponding validated cached document exists. These mechanisms follow [HTTP conditional request semantics](https://www.rfc-editor.org/rfc/rfc9110.html#section-13).
+Use `ETag` and `If-None-Match` to avoid downloading unchanged documents. Validate entity-tag syntax before caching or sending a validator, with a 4096-character limit. Accept `304 Not Modified` only when the corresponding validated cached document exists. These mechanisms follow [HTTP conditional request semantics](https://www.rfc-editor.org/rfc/rfc9110.html#section-13).
 
-Use a dedicated fetcher with a 15-second overall deadline, a 256 KiB response limit, normal certificate validation, and redirects disabled. Fetch on a worker thread; share concurrent requests and retain loading state across activity recreation.
+Use a dedicated fetcher with a 15-second overall deadline, a 256 KiB response limit, normal certificate validation, and redirects disabled. Fetch on a worker thread; share concurrent requests and retain loading state across activity recreation. Keep a timed wait independent of transport cancellation, since an interrupted platform call can remain blocked. Limit networking to two concurrent calls and reject excess work promptly rather than queueing behind stalled calls; idle workers expire. Endpoint changes notify obsolete subscribers with a distinct cancellation result rather than leaving them loading or presenting a download error. Fatal execution errors propagate after request cleanup; callbacks run outside repository and subscription locks.
 
 Store the validated document, endpoint identity, and ETag atomically in app-private storage. Keep the previous valid document if fetching, parsing, or persistence fails. An endpoint configuration change invalidates the latest-table cache for fetching purposes without erasing the existing session snapshot.
 
