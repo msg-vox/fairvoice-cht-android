@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 import static org.medicmobile.webapp.mobile.MedicLog.warn;
 
 /** Latest routing only. Session and active-attempt snapshots are owned by their callers. */
@@ -55,7 +56,7 @@ final class LoginRoutingRepository {
 	private final Executor worker;
 	private final Executor main;
 	private String endpoint;
-	private volatile long generation;
+	private final AtomicLong generation = new AtomicLong();
 	private final Object persistenceLock = new Object();
 	private Request active;
 
@@ -88,7 +89,7 @@ final class LoginRoutingRepository {
 	synchronized void configure(String value) {
 		if (value == null ? endpoint == null : value.equals(endpoint)) { return; }
 		endpoint = value;
-		generation++;
+		generation.incrementAndGet();
 		active = null;
 	}
 
@@ -108,7 +109,7 @@ final class LoginRoutingRepository {
 			active.listeners.add(new WeakReference<>(subscription));
 			return subscription;
 		}
-		Request request = new Request(value, generation);
+		Request request = new Request(value, generation.get());
 		request.listeners.add(new WeakReference<>(subscription));
 		active = request;
 		try { worker.execute(() -> refresh(request)); }
@@ -122,7 +123,7 @@ final class LoginRoutingRepository {
 			Result local = readLocal(request.endpoint);
 			LoginRoutingFetcher.Document document = fetcher.fetch(request.endpoint, local.document);
 			synchronized (persistenceLock) {
-				if (request.generation != generation) { return; }
+				if (request.generation != generation.get()) { return; }
 				try { storage.write(document); }
 				catch (IOException exception) {
 					complete(request, Result.error("storage"));
@@ -141,14 +142,14 @@ final class LoginRoutingRepository {
 	}
 
 	private synchronized void complete(Request request, Result result) {
-		if (request.generation != generation) { return; }
+		if (request.generation != generation.get()) { return; }
 		if (result.state == State.ERROR) { warn(this, "Routing refresh failed: %s", result.failure); }
 		main.execute(() -> {
 			synchronized (LoginRoutingRepository.this) {
-				if (request.generation != generation || !request.equals(active)) { return; }
+				if (request.generation != generation.get() || !request.equals(active)) { return; }
 				active = null;
 				for (WeakReference<Subscription> reference : new ArrayList<>(request.listeners)) {
-					if (request.generation != generation) { return; }
+					if (request.generation != generation.get()) { return; }
 					Subscription subscription = reference.get();
 					if (subscription != null) { subscription.deliver(result); }
 				}
