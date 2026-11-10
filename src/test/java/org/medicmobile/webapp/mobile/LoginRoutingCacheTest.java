@@ -7,6 +7,7 @@ import org.junit.rules.TemporaryFolder;
 import org.robolectric.RobolectricTestRunner;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import static org.junit.Assert.*;
 
@@ -29,7 +30,7 @@ public class LoginRoutingCacheTest {
 		File path = temporary.newFile();
 		for (String content : new String[]{"{", "{}", "{\"endpoint\":7,\"document\":{},\"etag\":false}",
 			"{\"endpoint\":\"https://example.com\",\"document\":\"{}\",\"etag\":null}"}) {
-			Files.writeString(path.toPath(), content);
+			Files.write(path.toPath(), content.getBytes(StandardCharsets.UTF_8));
 			assertThrows(IOException.class, () -> new LoginRoutingCache(path).read());
 		}
 	}
@@ -39,7 +40,7 @@ public class LoginRoutingCacheTest {
 		LoginRoutingCache cache = new LoginRoutingCache(path);
 		cache.write(LoginRoutingFetcherTest.document());
 		File pending = new File(path.getPath() + ".tmp");
-		Files.writeString(pending.toPath(), "interrupted partial JSON");
+		Files.write(pending.toPath(), "interrupted partial JSON".getBytes(StandardCharsets.UTF_8));
 		assertEquals("\"v1\"", new LoginRoutingCache(path).read().etag);
 		assertTrue(pending.delete());
 		assertTrue(pending.mkdir());
@@ -49,7 +50,7 @@ public class LoginRoutingCacheTest {
 
 	@Test public void failedRenameIsReported() throws Exception {
 		File path = temporary.newFolder();
-		Files.writeString(new File(path, "child").toPath(), "prevents replacement");
+		Files.write(new File(path, "child").toPath(), "prevents replacement".getBytes(StandardCharsets.UTF_8));
 		assertThrows(IOException.class, () -> new LoginRoutingCache(path).write(LoginRoutingFetcherTest.document()));
 		assertTrue(new File(path, "child").exists());
 	}

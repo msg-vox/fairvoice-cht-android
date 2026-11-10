@@ -24,7 +24,7 @@ public class LoginRoutingFetcherTest {
 	final AtomicLong time = new AtomicLong();
 
 	static String fixture() throws IOException {
-		return Files.readString(Paths.get("src/test/resources/fairvoice-login-routing-v1.json"));
+		return new String(Files.readAllBytes(Paths.get("src/test/resources/fairvoice-login-routing-v1.json")), StandardCharsets.UTF_8);
 	}
 
 	static LoginRoutingFetcher.Document document() throws IOException {

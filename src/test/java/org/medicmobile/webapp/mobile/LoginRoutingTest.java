@@ -9,6 +9,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.xmlpull.v1.XmlPullParser;
 import java.io.FileReader;
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.HashSet;
@@ -51,7 +52,7 @@ public class LoginRoutingTest {
 	}
 
 	@Test public void jsonFixtureMatchesDeployedXml() throws Exception {
-		JSONObject document = new JSONObject(Files.readString(Paths.get("src/test/resources/fairvoice-login-routing-v1.json")));
+		JSONObject document = new JSONObject(new String(Files.readAllBytes(Paths.get("src/test/resources/fairvoice-login-routing-v1.json")), StandardCharsets.UTF_8));
 		LoginRouting routing = configuration();
 		assertEquals(1, document.getInt("schemaVersion"));
 		assertEquals(routing.manual.id, document.getString("manual"));
@@ -83,7 +84,7 @@ public class LoginRoutingTest {
 	}
 
 	private static JSONObject jsonFixture() throws Exception {
-		return new JSONObject(Files.readString(Paths.get("src/test/resources/fairvoice-login-routing-v1.json")));
+		return new JSONObject(new String(Files.readAllBytes(Paths.get("src/test/resources/fairvoice-login-routing-v1.json")), StandardCharsets.UTF_8));
 	}
 
 	private static void assertInvalidJson(JSONObject document) {
