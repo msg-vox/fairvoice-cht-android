@@ -53,6 +53,10 @@ Tests: `200`, valid/invalid `304`, endpoint changes, all transport failures from
 
 Completion: a refresh returns one durable validated snapshot or an explicit error, without damaging the previous cache or blocking the UI thread.
 
+Implementation status: complete in the standalone fetcher/repository layer. `LoginRoutingRepository.in(context)` supplies the process-wide repository; callers retain a cancellable subscription and configure endpoint changes to invalidate pending deliveries. Startup/settings integration remains in the later steps.
+
+Validation: 23 focused test methods passed in a standalone JVM harness using Android framework classes, with the Robolectric runner removed and logging stubbed. This includes a real 15-second blocked-I/O deadline test. PMD and Checkstyle passed. The normal `testFairvoiceDebugUnitTest` run and `make lint flavor=Fairvoice` are blocked by missing Android SDK platform/build-tools packages and unaccepted licenses; the JVM harness does not replace Android/Robolectric validation. This checkout exposes no Unbranded test variant. No deployment endpoint has been configured.
+
 Suggested commit: `feat: fetch and cache dynamic login routing`.
 
 ## 4. Persist session snapshots and migrate existing installations
