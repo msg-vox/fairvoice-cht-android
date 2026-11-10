@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <!-- Optional dynamic routing endpoint: a complete HTTPS URL without credentials or fragments. -->
+  <string name="login_routing_url" translatable="false"/>
 	<string name="fairvoice_login_reset">Reset login</string>
 	<string name="fairvoice_login_choice">Choose how to log in</string>
 	<string name="fairvoice_login_automatic">Automatic Login</string>
