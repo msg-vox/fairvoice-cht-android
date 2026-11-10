@@ -27,7 +27,7 @@ public class LoginRoutingReadinessTest {
 		int initializations;
 		@Override boolean needsRoutingReadiness() { return true; }
 		@Override LoginRoutingReadiness createRoutingReadiness() { return new Gate(); }
-		@Override void initializeBrowser(SettingsStore settings) {
+		@Override void initializeBrowser(SettingsStore settings, boolean startupValidated) {
 			if (initialized == null) { initialized = settings; initializations++; }
 		}
 	}

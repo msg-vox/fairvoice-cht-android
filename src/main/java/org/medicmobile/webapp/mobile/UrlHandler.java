@@ -58,6 +58,7 @@ public class UrlHandler extends WebViewClient {
 
 	@Override
 	public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+		if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.isPreparationBlocked()) { return true; }
 		Uri uri = request.getUrl();
 		if (keepFairvoiceOidcInWebView && fairvoiceOidcInProgress && isAppOrigin(uri)) {
 			fairvoiceOidcInProgress = false;

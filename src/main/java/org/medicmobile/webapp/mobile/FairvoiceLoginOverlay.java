@@ -58,6 +58,17 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 		reset.setVisibility(coordinator.isResetAvailable() ? View.VISIBLE : View.GONE);
 		long currentRevision = ++revision;
 		switch (presentation) {
+			case ROUTING_LOADING:
+			case ROUTING_ERROR:
+				show(presentation == FairvoiceLoginCoordinator.Presentation.ROUTING_ERROR
+					? R.string.login_routing_unavailable : R.string.login_routing_loading);
+				handler.removeCallbacks(timeout);
+				timeoutPending = false;
+				View retry = activity.findViewById(R.id.fairvoiceLoginManual);
+				retry.setVisibility(presentation == FairvoiceLoginCoordinator.Presentation.ROUTING_ERROR ? View.VISIBLE : View.GONE);
+				((TextView) retry).setText(R.string.login_routing_retry);
+				retry.setOnClickListener(ignored -> coordinator.retryPreparation());
+				break;
 			case ERROR:
 				Toast.makeText(activity, R.string.fairvoice_login_unavailable, Toast.LENGTH_LONG).show();
 				hide();
@@ -92,6 +103,8 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 	}
 
 	private void show(int message) {
+		((TextView) activity.findViewById(R.id.fairvoiceLoginManual)).setText(R.string.fairvoice_login_manual);
+		activity.findViewById(R.id.fairvoiceLoginManual).setOnClickListener(ignored -> continueManually());
 		activity.findViewById(R.id.fairvoiceLoginProgress).setVisibility(View.VISIBLE);
 		activity.findViewById(R.id.fairvoiceLoginManual).setVisibility(View.VISIBLE);
 		activity.findViewById(R.id.fairvoiceLoginChoices).setVisibility(View.GONE);

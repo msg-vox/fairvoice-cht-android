@@ -14,6 +14,7 @@ public class LoginRoutingReadiness extends Fragment {
 	private LoginRoutingRepository.Subscription subscription;
 	private SettingsStore ready;
 	private boolean started;
+	private boolean startupValidated;
 	private boolean failed;
 	private boolean visible;
 
@@ -65,6 +66,7 @@ public class LoginRoutingReadiness extends Fragment {
 			if (ready == null) {
 				if (result.state == LoginRoutingRepository.State.VALID) {
 					try {
+						startupValidated = true;
 						ready = new RoutedSettingsStore(context.getSharedPreferences(SettingsStore.class.getName(),
 							Context.MODE_PRIVATE), result.document.routing, false);
 					} catch (IllegalStateException exception) {
@@ -80,7 +82,7 @@ public class LoginRoutingReadiness extends Fragment {
 	private void render() {
 		if (!visible || getActivity() == null || getActivity().isFinishing() || getActivity().isDestroyed()) { return; }
 		EmbeddedBrowserActivity activity = (EmbeddedBrowserActivity) getActivity();
-		if (ready != null) { activity.initializeBrowser(ready); return; }
+		if (ready != null) { activity.initializeBrowser(ready, startupValidated); startupValidated = false; return; }
 		LinearLayout layout = new LinearLayout(activity);
 		layout.setOrientation(LinearLayout.VERTICAL);
 		layout.setGravity(android.view.Gravity.CENTER);

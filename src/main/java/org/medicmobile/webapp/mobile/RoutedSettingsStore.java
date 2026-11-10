@@ -3,7 +3,7 @@ package org.medicmobile.webapp.mobile;
 import android.content.SharedPreferences;
 import android.net.Uri;
 
-/** Stores only the chosen destination and method; authentication stays in origin-scoped web data. */
+/** Binds a chosen destination and method to a routing snapshot; authentication stays in origin-scoped web data. */
 final class RoutedSettingsStore extends BrandedSettingsStore {
 	private final SharedPreferences preferences;
 	final LoginRouting routing;
@@ -16,7 +16,11 @@ final class RoutedSettingsStore extends BrandedSettingsStore {
 		super(preferences, routing.manual.origin);
 		this.preferences = preferences;
 		this.routing = restore ? savedRouting(preferences, routing) : routing;
-		if (!hasSelection()) { clearSelection(); }
+		if (restore && !hasSelection()) { clearSelection(); }
+	}
+
+	RoutedSettingsStore forAttempt(LoginRouting snapshot) {
+		return new RoutedSettingsStore(preferences, snapshot, false);
 	}
 
 	private static LoginRouting savedRouting(SharedPreferences preferences, LoginRouting fallback) {

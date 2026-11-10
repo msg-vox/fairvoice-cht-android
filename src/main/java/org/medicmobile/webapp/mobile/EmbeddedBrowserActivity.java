@@ -88,6 +88,11 @@ public class EmbeddedBrowserActivity extends Activity {
 
 	@SuppressLint("ClickableViewAccessibility")
 	void initializeBrowser(SettingsStore readySettings) {
+		initializeBrowser(readySettings, false);
+	}
+
+	@SuppressLint("ClickableViewAccessibility")
+	void initializeBrowser(SettingsStore readySettings, boolean startupValidated) {
 		if (container != null || isFinishing() || isDestroyed()) { return; }
 		this.settings = readySettings;
 		this.filePickerHandler = new FilePickerHandler(this);
@@ -101,10 +106,18 @@ public class EmbeddedBrowserActivity extends Activity {
 		this.appUrl = settings.getAppUrl();
 		if (settings instanceof RoutedSettingsStore) {
 			fairvoiceLoginCoordinator = new FairvoiceLoginCoordinator((RoutedSettingsStore) settings);
+			String endpoint = getString(R.string.login_routing_url);
+			if (!endpoint.isEmpty()) {
+				fairvoiceLoginCoordinator.setPreparation(callback -> LoginRoutingRepository.in(this).refresh(endpoint,
+					result -> callback.accept(result.state == LoginRoutingRepository.State.VALID ? result.document.routing : null)),
+					startupValidated);
+			}
 			fairvoiceSmsRetriever = new FairvoiceSmsRetriever(this, fairvoiceLoginCoordinator);
 			fairvoiceLoginCoordinator.setSmsRetriever(fairvoiceSmsRetriever);
 			fairvoiceLoginCoordinator.setBackendNavigationListener(() -> {
+				settings = fairvoiceLoginCoordinator.settings();
 				appUrl = settings.getAppUrl();
+				if (container != null) { enableUrlHandlers(container); }
 				setNativeBridgeEnabled(true);
 			});
 			fairvoicePhoneNumberFlow = new FairvoicePhoneNumberFlow(this, fairvoiceLoginCoordinator);
@@ -395,6 +408,7 @@ public class EmbeddedBrowserActivity extends Activity {
 	}
 
 	private void browseTo(Uri url) {
+		if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.isPreparationBlocked()) { return; }
 		String urlToLoad = this.settings.getUrlToLoad(url);
 		trace(this, "Pointing browser to: %s", redactUrl(urlToLoad));
 		container.loadUrl(urlToLoad, null);

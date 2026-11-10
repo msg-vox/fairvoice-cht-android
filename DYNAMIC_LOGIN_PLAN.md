@@ -112,6 +112,14 @@ Tests: manual and automatic login, reset, expired server session, failure/retry,
 
 Completion: every new login has online-validated routing, while no active attempt changes destinations or trusted origins midway through authentication.
 
+Implementation status: complete. Dynamic coordinators use one asynchronous preparation boundary for initial choice, reset, and CHT login-page reauthentication. The immediately following startup attempt consumes the startup validation; subsequent boundaries refresh through the repository. Preparation blocks automation, app-link navigation, and WebView navigation, with native loading and Retry presentations. Request generations suppress obsolete callbacks, and destruction cancels the subscription.
+
+Each successful preparation constructs settings from its immutable snapshot and updates browser URL handling and bridge-origin decisions together. Phone entry, provider automation, OTP, and manual fallback keep that snapshot. Preparation does not clear the durable completed session, including when its backend disappears; selecting a replacement persists the new pending snapshot atomically, and authentication completes that same session record.
+
+Focused coverage includes startup reuse, reset, expired-session preparation, failure/retry preserving completed state, changed destinations, backend removal, manual fallback without a refresh, stale/reset/destroyed callbacks, and manual completion restored from durable storage. No deployment endpoint has been configured. Device instrumentation remains part of step 7.
+
+Validation: `make test flavor=Fairvoice` passed: all 291 unit tests (0 skipped), PMD, Checkstyle, SpotBugs, Android lint, and debug location-manifest verification. Device instrumentation was not run for this step.
+
 Suggested commit: `feat: revalidate routing before new login attempts`.
 
 ## 7. Deploy the endpoint, opt in Fairvoice, and verify

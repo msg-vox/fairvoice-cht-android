@@ -22,7 +22,7 @@ final class FairvoiceLoginCoordinator {
 		CODE_ENTRY, COMPLETE, MANUAL_FALLBACK }
 
 	/** UI intent is separate from authentication state: forms can be submitting. */
-	enum Presentation { ERROR, NUMBER_ENTRY, CHOICE, HIDDEN, PREPARING, REQUESTING_CODE, PHONE_READY, CODE_READY, SIGNING_IN, COMPLETE, FALLBACK }
+	enum Presentation { ROUTING_LOADING, ROUTING_ERROR, ERROR, NUMBER_ENTRY, CHOICE, HIDDEN, PREPARING, REQUESTING_CODE, PHONE_READY, CODE_READY, SIGNING_IN, COMPLETE, FALLBACK }
 	interface PresentationListener {
 		void onPresentationChanged(Presentation presentation, long navigation, long attempt);
 	}
@@ -47,7 +47,58 @@ final class FairvoiceLoginCoordinator {
 		"document.querySelector('form#form[action=\"/medic/login\"] button#login-sso');" +
 		"if(!button)return 'missing';button.click();return 'clicked'})()";
 
-	private final RoutedSettingsStore settings;
+	private RoutedSettingsStore settings;
+	interface Preparation { LoginRoutingRepository.Subscription refresh(java.util.function.Consumer<LoginRouting> callback); }
+	private Preparation preparation;
+	private LoginRoutingRepository.Subscription preparationSubscription;
+	private boolean preparing;
+	private boolean preparationFailed;
+	private boolean attemptPrepared;
+	private long preparationGeneration;
+
+	void setPreparation(Preparation preparation, boolean startupValidated) {
+		this.preparation = preparation;
+		attemptPrepared = startupValidated;
+	}
+
+	RoutedSettingsStore settings() { return settings; }
+
+	void retryPreparation() {
+		if (preparationFailed && activeView != null) { prepareLogin(activeView); }
+	}
+
+	private void prepareLogin(WebView view) {
+		cancel();
+		activeView = view;
+		view.stopLoading();
+		manualLogin = false;
+		state = State.IDLE;
+		if (preparation == null || attemptPrepared) { showChoice(); return; }
+		preparing = true;
+		preparationFailed = false;
+		long generation = ++preparationGeneration;
+		present(Presentation.ROUTING_LOADING);
+		preparationSubscription = preparation.refresh(snapshot -> {
+			if (destroyed || generation != preparationGeneration) { return; }
+			preparationSubscription = null;
+			preparing = false;
+			if (snapshot == null) {
+				preparationFailed = true;
+				present(Presentation.ROUTING_ERROR);
+				return;
+			}
+			settings = settings.forAttempt(snapshot);
+			attemptPrepared = true;
+			backend = snapshot.manual;
+			if (backendNavigationListener != null) { backendNavigationListener.run(); }
+			showChoice();
+		});
+	}
+
+	private void showChoice() {
+		choosingLogin = true;
+		present(Presentation.CHOICE);
+	}
 	private LoginRouting.Backend backend;
 	private WebView activeView;
 	private String confirmedNumber;
@@ -80,6 +131,7 @@ final class FairvoiceLoginCoordinator {
 	boolean initialize(WebView view) {
 		activeView = view;
 		if (settings.hasSelection() && !settings.isLoginPending()) { return false; }
+		if (preparation != null) { prepareLogin(view); return true; }
 		settings.clearSelection();
 		backend = settings.routing.manual;
 		if (backendNavigationListener != null) { backendNavigationListener.run(); }
@@ -87,6 +139,8 @@ final class FairvoiceLoginCoordinator {
 		present(Presentation.CHOICE);
 		return true;
 	}
+
+	boolean isPreparationBlocked() { return preparing || preparationFailed; }
 
 	boolean isAutomaticLogin() { return automaticLogin; }
 
@@ -170,7 +224,7 @@ final class FairvoiceLoginCoordinator {
 	long getAttemptId() { return attemptId; }
 
 	void onNavigationStarted(String url) {
-		if (destroyed || state == State.PRE_AUTH_PHONE || (choosingLogin && "about:blank".equals(url))) { return; }
+		if (destroyed || preparing || preparationFailed || state == State.PRE_AUTH_PHONE || (choosingLogin && "about:blank".equals(url))) { return; }
 		if (smsRetriever != null && (!isSmsPath(url, "/sms-idp/authorize", "/sms-idp/login/start")
 			&& !isSmsPath(url, "/sms-idp/login/verify", "/sms-idp/login/verify")
 			|| ((state == State.AWAITING_SMS || state == State.CODE_ENTRY)
@@ -190,6 +244,10 @@ final class FairvoiceLoginCoordinator {
 		codeFormNavigationId = -1;
 		codeFormView = null;
 		if (pageFor(url) == Page.CHT_LOGIN) {
+			if (preparation != null && !attemptPrepared) {
+				if (activeView != null) { prepareLogin(activeView); }
+				return;
+			}
 			if (state == State.COMPLETE) { state = State.IDLE; }
 			loginView = null;
 			if (!manualLogin && !automaticLogin) {
@@ -216,7 +274,7 @@ final class FairvoiceLoginCoordinator {
 			view.post(() -> onPageReady(view, url));
 			return;
 		}
-		if (destroyed || state == State.PRE_AUTH_PHONE || currentUrl == null || (!currentUrl.equals(url)
+		if (destroyed || preparing || preparationFailed || state == State.PRE_AUTH_PHONE || currentUrl == null || (!currentUrl.equals(url)
 			&& !isSameReturnDocument(currentUrl, url))) { return; }
 		activeView = view;
 		if (clearHistory) { view.clearHistory(); clearHistory = false; }
@@ -258,7 +316,7 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	void chooseManualLogin() {
-		if (destroyed) { return; }
+		if (destroyed || preparing || preparationFailed || (preparation != null && !attemptPrepared)) { return; }
 		WebView view = activeView != null ? activeView : loginView;
 		cancel();
 		manualLogin = true;
@@ -461,6 +519,7 @@ final class FairvoiceLoginCoordinator {
 			// A retained provider session must not silently authenticate a different phone/account.
 			if (automaticLogin && !phoneSubmitted) { fallback(); return true; }
 			settings.markAuthenticated();
+			attemptPrepared = false;
 			state = State.COMPLETE;
 			resetAvailable = false;
 			automaticLogin = false;
@@ -500,6 +559,10 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	void cancel() {
+		preparationGeneration++;
+		if (preparationSubscription != null) { preparationSubscription.cancel(); preparationSubscription = null; }
+		preparing = false;
+		preparationFailed = false;
 		attemptId++;
 		confirmedNumber = null;
 		automaticLogin = false;
@@ -522,6 +585,11 @@ final class FairvoiceLoginCoordinator {
 	/** Abandon pending work and return to the manual/automatic choice. */
 	void resetLogin(WebView view) {
 		if (destroyed || !resetAvailable) { return; }
+		if (preparation != null) {
+			attemptPrepared = false;
+			prepareLogin(view);
+			return;
+		}
 		cancel();
 		attemptId++;
 		manualLogin = false;

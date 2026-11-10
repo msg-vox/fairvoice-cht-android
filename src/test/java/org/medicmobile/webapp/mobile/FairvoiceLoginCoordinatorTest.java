@@ -52,6 +52,112 @@ public class FairvoiceLoginCoordinatorTest {
 		}).when(view).evaluateJavascript(anyString(), any());
 	}
 
+	@Test
+	public void dynamicPreparationRetriesWithoutErasingCompletedSession() throws Exception {
+		RoutedSettingsStore saved = coordinator.settings();
+		saved.markAuthenticated();
+		List<java.util.function.Consumer<LoginRouting>> requests = new ArrayList<>();
+		coordinator.setPreparation(callback -> { requests.add(callback); return mock(LoginRoutingRepository.Subscription.class); }, false);
+		assertFalse(coordinator.initialize(view));
+		coordinator.onNavigationStarted(LOGIN);
+		assertEquals(1, requests.size());
+		assertTrue(coordinator.isPreparationBlocked());
+		coordinator.chooseManualLogin();
+		assertEquals("cote", saved.selected().id);
+		requests.get(0).accept(null);
+		assertTrue(coordinator.isPreparationBlocked());
+		assertFalse(saved.isLoginPending());
+		coordinator.retryPreparation();
+		requests.get(1).accept(LoginRoutingTest.configuration());
+		assertFalse(coordinator.isPreparationBlocked());
+		assertFalse(saved.isLoginPending());
+		coordinator.chooseManualLogin();
+		assertTrue(saved.isLoginPending());
+		assertEquals("manual", saved.selected().id);
+	}
+
+	@Test
+	public void startupSnapshotIsFrozenUntilResetAndLateResultsAreIgnored() throws Exception {
+		List<java.util.function.Consumer<LoginRouting>> requests = new ArrayList<>();
+		coordinator.setPreparation(callback -> { requests.add(callback); return mock(LoginRoutingRepository.Subscription.class); }, true);
+		assertTrue(coordinator.initialize(view));
+		coordinator.startAutomaticLogin(view);
+		assertTrue(coordinator.confirmNumber(view, "+2250701234567"));
+		assertTrue(requests.isEmpty());
+		RoutedSettingsStore attempt = coordinator.settings();
+		coordinator.resetLogin(view);
+		assertEquals(1, requests.size());
+		coordinator.resetLogin(view);
+		assertEquals(2, requests.size());
+		requests.get(0).accept(LoginRoutingTest.configuration());
+		assertTrue(attempt == coordinator.settings());
+		requests.get(1).accept(LoginRoutingTest.configuration());
+		assertFalse(attempt == coordinator.settings());
+		coordinator.startAutomaticLogin(view);
+		assertTrue(coordinator.confirmNumber(view, "+2250701234567"));
+		coordinator.resetLogin(view);
+		coordinator.destroy();
+		RoutedSettingsStore destroyed = coordinator.settings();
+		requests.get(2).accept(LoginRoutingTest.configuration());
+		assertTrue(destroyed == coordinator.settings());
+	}
+
+	@Test
+	public void changedDestinationAppliesOnlyAfterNextPreparation() throws Exception {
+		List<java.util.function.Consumer<LoginRouting>> requests = new ArrayList<>();
+		coordinator.setPreparation(callback -> { requests.add(callback); return mock(LoginRoutingRepository.Subscription.class); }, true);
+		coordinator.initialize(view);
+		coordinator.startAutomaticLogin(view);
+		coordinator.confirmNumber(view, "+2250701234567");
+		LoginRouting replacement = LoginRouting.parseJson(LoginRoutingTest.configuration().toJson()
+			.replace("cote.fairvoice.net", "replacement.example"));
+		assertEquals("https://cote.fairvoice.net", coordinator.settings().getAppUrl());
+		coordinator.chooseManualLogin();
+		assertTrue(requests.isEmpty());
+		assertEquals("https://playstore.fairvoice.net", coordinator.settings().getAppUrl());
+		coordinator.resetLogin(view);
+		requests.get(0).accept(replacement);
+		coordinator.startAutomaticLogin(view);
+		assertTrue(coordinator.confirmNumber(view, "+2250701234567"));
+		assertEquals("https://replacement.example", coordinator.settings().getAppUrl());
+	}
+
+	@Test
+	public void removedBackendDoesNotEraseSessionAndManualCompletionPersistsSnapshot() throws Exception {
+		RoutedSettingsStore saved = coordinator.settings();
+		saved.markAuthenticated();
+		List<java.util.function.Consumer<LoginRouting>> requests = new ArrayList<>();
+		coordinator.setPreparation(callback -> { requests.add(callback); return mock(LoginRoutingRepository.Subscription.class); }, false);
+		coordinator.initialize(view);
+		coordinator.onNavigationStarted(LOGIN);
+		JSONObject document = new JSONObject(LoginRoutingTest.configuration().toJson());
+		org.json.JSONArray backends = new org.json.JSONArray();
+		org.json.JSONArray original = document.getJSONArray("backends");
+		for (int index = 0; index < original.length(); index++) {
+			if (!"cote".equals(original.getJSONObject(index).getString("id"))) { backends.put(original.getJSONObject(index)); }
+		}
+		document.put("backends", backends);
+		org.json.JSONArray routes = new org.json.JSONArray();
+		original = document.getJSONArray("routes");
+		for (int index = 0; index < original.length(); index++) {
+			if (!"cote".equals(original.getJSONObject(index).getString("backend"))) { routes.put(original.getJSONObject(index)); }
+		}
+		document.put("routes", routes);
+		requests.get(0).accept(LoginRouting.parseJson(document.toString()));
+		assertEquals("cote", saved.selected().id);
+		assertFalse(saved.isLoginPending());
+		coordinator.chooseManualLogin();
+		navigate("https://playstore.fairvoice.net/", "complete");
+		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+		assertFalse(coordinator.settings().isLoginPending());
+		android.content.Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+		RoutedSettingsStore restored = RoutedSettingsStore.dynamic(context.getSharedPreferences("coordinator-test", 0), null);
+		assertEquals("manual", restored.selected().id);
+		assertTrue(restored.routing.backend("cote") == null);
+		coordinator.onNavigationStarted("https://playstore.fairvoice.net/medic/login");
+		assertEquals(2, requests.size());
+	}
+
 	private void navigate(String url, String result) {
 		when(view.getUrl()).thenReturn(url);
 		coordinator.onNavigationStarted(url);
