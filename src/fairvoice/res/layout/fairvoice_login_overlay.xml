@@ -87,6 +87,7 @@
     android:layout_marginTop="24dp"
     android:text="@string/fairvoice_login_manual"
     android:textAllCaps="false" />
+  <!-- Fairvoice-only link; FairvoiceLoginOverlay checks for null in the shared layout. -->
   <Button
     android:id="@id/fairvoiceLoginPrivacyPolicy"
     style="?android:attr/borderlessButtonStyle"
@@ -96,7 +97,8 @@
     android:minHeight="48dp"
     android:tag="@string/fairvoice_privacy_policy_url"
     android:text="@string/fairvoice_privacy_policy"
-    android:textAllCaps="false" />
+    android:textAllCaps="false"
+    tools:ignore="InconsistentLayout" />
 
   <Space
     android:layout_width="1dp"
