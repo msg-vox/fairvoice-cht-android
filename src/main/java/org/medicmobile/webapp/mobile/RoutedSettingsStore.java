@@ -65,15 +65,19 @@ final class RoutedSettingsStore extends BrandedSettingsStore {
 		if (routing.backend(backend.id) != backend || (automatic ? backend.provider == null : backend != routing.manual)) {
 			throw new IllegalArgumentException("Invalid login selection");
 		}
-		preferences.edit().putString("login-backend", backend.id)
+		if (!preferences.edit().putString("login-backend", backend.id)
 			.putString("login-session-routing", routing.toJson())
 			.putString("login-method", automatic ? "automatic" : "manual").putBoolean("login-pending", true)
-			.remove("last-url").remove("last-url-time-ms").commit();
+			.remove("last-url").remove("last-url-time-ms").commit()) {
+			throw new IllegalStateException("Failed to save login selection");
+		}
 	}
 
 	void clearSelection() {
-		preferences.edit().remove("login-session-routing").remove("login-backend").remove("login-method").remove("login-pending")
-			.remove("last-url").remove("last-url-time-ms").commit();
+		if (!preferences.edit().remove("login-session-routing").remove("login-backend").remove("login-method").remove("login-pending")
+			.remove("last-url").remove("last-url-time-ms").commit()) {
+			throw new IllegalStateException("Failed to save login selection");
+		}
 	}
 
 	@Override public String getAppUrl() { return selected().origin; }

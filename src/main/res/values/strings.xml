@@ -89,4 +89,5 @@
   <string name="fairvoice_phone_unsupported">Automatic login is unavailable for this country code. Edit your number or choose manual login.</string>
   <string name="fairvoice_phone_country_changed">Country updated to match your number. Confirm again to continue.</string>
   <string name="fairvoice_login_unavailable">Automatic login is unavailable. Use manual login or reset to try again.</string>
+  <string name="login_routing_unavailable">Login routing unavailable</string>
 </resources>

@@ -23,7 +23,7 @@ public class StartupActivity extends Activity {
 		configureHttpUseragent();
 		if (SettingsStore.in(this).isRoutingUnavailable()) {
 			android.widget.TextView message = new android.widget.TextView(this);
-			message.setText("Login routing unavailable");
+			message.setText(R.string.login_routing_unavailable);
 			setContentView(message);
 			return;
 		}
