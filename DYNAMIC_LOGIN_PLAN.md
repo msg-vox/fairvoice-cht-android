@@ -1,0 +1,134 @@
+# Dynamic login routing implementation plan
+
+## Goal and working rules
+
+Implement [DYNAMIC_LOGIN_ROUTING.md](DYNAMIC_LOGIN_ROUTING.md) in the ordered steps below. That document defines the behavior and JSON contract; this document sequences the coding work. Do not implement changes to the authentication handshake or phone-number routing rules.
+
+- Follow `AGENTS.md`: Java only, existing formatting and logging conventions, Robolectric tests for new Java classes, and Conventional Commit messages using `jj commit`.
+- Keep network access out of `SettingsStore.in()` and background notification settings lookup.
+- Separate the latest downloaded routing table from the snapshot used by an existing session or active login attempt.
+- Enable dynamic routing through an optional full URL resource. Only Fairvoice is to opt in initially; do not special-case its name in shared Java code.
+- Implement each step with its focused tests before advancing. Suggested commit messages appear below; keep intermediate commits buildable.
+
+## 1. Establish the contract and test fixtures
+
+Tasks:
+
+- Read the current XML, `LoginRouting`, routed settings, coordinator, startup/browser entry points, and their tests before editing.
+- Create a complete version 1 JSON test fixture from Fairvoice's XML, including all four backends and all four calling-code routes. Keep backend IDs and provider labels unchanged.
+- Correct the existing expectations for calling codes `44` and `33` to match the XML's `staging` destination. Do not change production routing to match the old assertions.
+- Add a default empty `login_routing_url` string resource, marked non-translatable. Document that nonempty values must be complete HTTPS URLs without credentials or fragments. Do not invent or ship a placeholder endpoint.
+
+Completion: the fixture represents the current deployed table, the existing routing tests agree with it, and an empty URL leaves every flavor's behavior unchanged.
+
+Suggested commit: `test: establish dynamic login routing fixtures`.
+
+## 2. Parse JSON into the immutable routing model
+
+Tasks:
+
+- Add JSON parsing to `LoginRouting`, sharing model validation with the legacy XML parser. Retain XML loading for non-dynamic flavors and upgrade migration.
+- Implement the version, field-type, backend-reference, calling-code, origin, and login-path rules from the design. Accept unknown additive fields for version 1; reject unsupported versions and invalid required values without partial results.
+- Preserve `resolve()`, phone-number normalization, provider-label matching, and origin checks. JSON parsing must produce the same destinations as the complete fixture's XML equivalent.
+
+Tests: valid full document; missing/manual-invalid backend; duplicate IDs or calling codes; unknown references; wrong JSON types; unsupported version; unsafe origins or paths; incomplete automatic backends; unknown additive fields; supported and unsupported phone numbers.
+
+Completion: JSON and XML fixtures resolve identically, and invalid JSON never yields a usable routing snapshot.
+
+Suggested commit: `feat: parse versioned login routing JSON`.
+
+## 3. Implement bounded fetching and atomic caching
+
+Tasks:
+
+- Introduce a dedicated fetcher and routing repository with injectable transport, storage, and execution dependencies for deterministic tests. Use existing platform facilities unless a new dependency is demonstrably required.
+- Expose synchronous local reads and asynchronous refresh results. Distinguish valid data, missing data, and errors; never represent a configured-but-unavailable table as routing being disabled.
+- Implement unauthenticated HTTPS GET, JSON content-type validation, normal TLS checks, redirects disabled, a 15-second overall deadline, and a 256 KiB response-body limit enforced while reading. Connection/read timeouts alone must not allow a slow response to exceed the overall deadline.
+- Send `If-None-Match` only with the matching endpoint's valid cached document. Accept `200` after full validation, and `304` only with that cached document. Other statuses and malformed responses fail the refresh.
+- Atomically persist the validated document with endpoint identity and ETag in app-private storage. Report success only after persistence succeeds; preserve previous data on failure.
+- Share concurrent refreshes for the same endpoint. Deliver UI results on the main thread without retaining activities; reject late results for an obsolete endpoint or request generation.
+- Do not send WebView cookies, credentials, phone numbers, or OTPs. Log useful failure categories through `MedicLog`, without response bodies or sensitive URLs.
+
+Tests: `200`, valid/invalid `304`, endpoint changes, all transport failures from the design, a slow response, missing or misleading content length, cache corruption, failed/interrupted writes, concurrent callers, and late completions.
+
+Completion: a refresh returns one durable validated snapshot or an explicit error, without damaging the previous cache or blocking the UI thread.
+
+Suggested commit: `feat: fetch and cache dynamic login routing`.
+
+## 4. Persist session snapshots and migrate existing installations
+
+Tasks:
+
+- Add durable session state containing the selected backend ID, login method, pending/completed state, and its routing snapshot. Persist related state together so a process interruption cannot combine a selection with another table.
+- Bind `RoutedSettingsStore` to that snapshot rather than resolving existing selections against the newest downloaded table. Keep the latest-table cache separate.
+- For upgrades with a valid legacy completed selection and no migrated snapshot, seed the session snapshot from bundled XML. Make migration idempotent. Fresh installs and pending/invalid legacy selections must pass the online login gate.
+- Keep the saved selection as a resumption hint; server session validity remains determined by CHT. Preserve origin-scoped web data and the existing rules for restoring last URLs.
+- Adapt synchronous settings lookup to expose an explicit routing-unavailable state when dynamic routing is configured but no usable local snapshot exists. Startup must gate this state; notification code must skip destination-dependent work safely, without network access, selection clearing, or branded fallback.
+- Changing the configured endpoint invalidates the latest-table cache's revalidation context but preserves a completed session snapshot. A failed refresh must not erase that session.
+
+Tests: offline completed session, pending selection, invalid legacy IDs/methods, repeated migration, process restart, interrupted session-state writes, removed/changed backends in the latest table, endpoint change, and notification lookup with no local routing.
+
+Completion: an existing session keeps its original deployment across refreshes, restarts, and upgrades; fresh installations cannot use legacy XML to start a login.
+
+Suggested commit: `feat: preserve routed sessions across routing updates`.
+
+## 5. Gate startup and direct browser entry
+
+Tasks:
+
+- Add a shared readiness flow used before browser/coordinator initialization by both startup and direct `EmbeddedBrowserActivity` entry. Keep existing free-space and domain-verification behavior.
+- Resume a completed session immediately using its snapshot, then initiate one background refresh per app launch. A failed background refresh must not cover or interrupt the usable app.
+- With no completed session, present a native loading view and refresh before initializing routed browser settings and the login coordinator. Show a concise failure message with Retry on error; never navigate using stale or missing routing.
+- Retain request/loading state across activity recreation. Ensure recreation, duplicate launch intents, or late callbacks cannot create multiple browsers or navigate a destroyed activity.
+
+Tests: first launch online/offline, Retry, cached data without a session, completed-session offline launch, direct browser and notification entry, repeated intents, rotation, process recreation, and a refresh completing after activity destruction.
+
+Completion: all entry points obey the same gate, existing offline sessions open immediately, and first login waits for online routing.
+
+Suggested commit: `feat: gate browser startup on routing readiness`.
+
+## 6. Revalidate at login boundaries and freeze each attempt
+
+Tasks:
+
+- Route initial choice, reset, and detected reauthentication through one asynchronous login-preparation boundary. Reuse the successful startup refresh only for its immediately following attempt; later attempts require another fetch or revalidation.
+- Inspect coordinator initialization, CHT login-page detection, and `resetLogin()` so none can bypass this boundary. Suspend provider automation and new login navigation until preparation succeeds.
+- Construct each attempt's settings/coordinator from one immutable validated snapshot. Update browser URL handling, bridge-origin decisions, and navigation listeners together to use that snapshot.
+- Preserve the attempt snapshot through phone entry, provider selection, OTP submission, manual fallback, and completion. Background refreshes update only the latest-table cache.
+- Use attempt/request generations to ignore callbacks after reset, cancellation, or destruction. Preserve durable completed-session state until a replacement login is deliberately selected; a preparation failure alone must not destroy it.
+- On successful authentication, persist the completed session using the attempt's snapshot. Retain the current handshake and origin-scoped cookie behavior.
+
+Tests: manual and automatic login, reset, expired server session, failure/retry, route changes before the next attempt, backend removal, refresh during OTP, fallback within an attempt, stale callbacks, and persisted completion after restart.
+
+Completion: every new login has online-validated routing, while no active attempt changes destinations or trusted origins midway through authentication.
+
+Suggested commit: `feat: revalidate routing before new login attempts`.
+
+## 7. Deploy the endpoint, opt in Fairvoice, and verify
+
+Tasks:
+
+- Coordinate the sms-idp change in its own repository: publish the complete version 1 fixture as an unauthenticated JSON endpoint with ETag support and atomic table updates. The sms-idp source is outside this repository; do not claim deployment from Android-only work.
+- Obtain the actual full endpoint URL as a deployment input. Only after it is available and verified, set Fairvoice's resource override. Leave other flavors' resource values empty. Retain legacy XML solely for existing behavior and migration as described above.
+- Verify the endpoint's content and revalidation behavior before enabling the Android release. Do not ship a made-up URL or silently substitute an existing backend's sms-idp address.
+- Run the repository checks below and record results and environment limitations in the implementation handoff:
+
+```sh
+./gradlew testFairvoiceDebugUnitTest
+make lint flavor=Fairvoice
+make test
+make test-ui
+make test-ui-gamma
+./gradlew connectedFairvoiceDebugAndroidTest
+```
+
+- Exercise the existing provider-script instrumentation alongside the new routing lifecycle cases with a controlled endpoint. Verify a routing-table change affects the next login without an APK rebuild, and leaves an existing offline session usable.
+- Check startup and notification behavior for unbranded and a non-routing branded flavor. Review the final diff for accidental flavor-specific shared-code logic or authentication-contract changes.
+
+Completion: all applicable checks pass, the actual Fairvoice endpoint is verified, migration and offline use are demonstrated, and other flavors retain their behavior. If endpoint deployment or device infrastructure is unavailable, report the specific unfinished checks rather than declaring release readiness.
+
+Suggested commit: `feat: enable dynamic login routing for Fairvoice`.
+
+## Final coding-agent handoff
+
+Report the implementation commits, validation results, actual endpoint configuration, and any external deployment prerequisites still outstanding. Keep `DYNAMIC_LOGIN_ROUTING.md` as the design reference and update this checklist if implementation evidence requires a reviewed design change.
