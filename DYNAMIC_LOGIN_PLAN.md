@@ -89,6 +89,12 @@ Tests: first launch online/offline, Retry, cached data without a session, comple
 
 Completion: all entry points obey the same gate, existing offline sessions open immediately, and first login waits for online routing.
 
+Implementation status: complete. Startup preserves its free-space and domain-verification flow and delegates dynamic launches to the same retained native readiness gate used by direct browser/app-link/notification entry. No WebView or login coordinator is initialized while a new login is awaiting online routing. Completed sessions open with their saved snapshot while one background refresh runs. The gate retains loading, failure, and validated snapshot state across activity recreation, defers UI initialization while stopped or after state saving, and cancels its subscription on final destruction. A process restart requires online routing again unless a completed session exists. Flavors without a configured endpoint retain synchronous browser initialization.
+
+Focused Robolectric coverage includes online first login, offline failure and Retry, duplicate intents while loading, rotation without duplicate requests, final destruction and late completion, cached routing without a session, process recreation, stopped-activity completion, and immediate completed-session startup despite background failure. No deployment endpoint has been configured; login-boundary revalidation remains step 6.
+
+Validation: `make test flavor=Fairvoice` passed, including PMD, Checkstyle, SpotBugs, Android lint, debug location-manifest verification, and the complete Fairvoice unit suite (287 tests; 0 skipped; no failures). Device instrumentation was not run for this step.
+
 Suggested commit: `feat: gate browser startup on routing readiness`.
 
 ## 6. Revalidate at login boundaries and freeze each attempt

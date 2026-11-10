@@ -73,23 +73,30 @@ public class EmbeddedBrowserActivity extends Activity {
 	@Override public void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
 
-		trace(this, "Starting webview...");
+		requestWindowFeature(Window.FEATURE_NO_TITLE);
+		if (!needsRoutingReadiness()) { initializeBrowser(SettingsStore.in(this)); return; }
+		LoginRoutingReadiness gate = (LoginRoutingReadiness) getFragmentManager().findFragmentByTag("routing-readiness");
+		if (gate == null) {
+			gate = createRoutingReadiness();
+			getFragmentManager().beginTransaction().add(gate, "routing-readiness").commit();
+		}
+	}
 
+	boolean needsRoutingReadiness() { return !getString(R.string.login_routing_url).isEmpty(); }
+
+	LoginRoutingReadiness createRoutingReadiness() { return new LoginRoutingReadiness(); }
+
+	@SuppressLint("ClickableViewAccessibility")
+	void initializeBrowser(SettingsStore readySettings) {
+		if (container != null || isFinishing() || isDestroyed()) { return; }
+		this.settings = readySettings;
 		this.filePickerHandler = new FilePickerHandler(this);
 		this.mrdt = new MrdtSupport(this);
 		this.chtExternalAppHandler = new ChtExternalAppHandler(this);
-
 		try {
 			this.smsSender = SmsSender.createInstance(this);
-		} catch(Exception ex) {
+		} catch (Exception ex) {
 			error(ex, "Failed to create SmsSender.");
-		}
-
-		this.settings = SettingsStore.in(this);
-		if (settings.isRoutingUnavailable()) {
-			startActivity(new android.content.Intent(this, StartupActivity.class));
-			finish();
-			return;
 		}
 		this.appUrl = settings.getAppUrl();
 		if (settings instanceof RoutedSettingsStore) {
@@ -104,7 +111,6 @@ public class EmbeddedBrowserActivity extends Activity {
 			fairvoiceLoginCoordinator.setPhoneFormListener(fairvoicePhoneNumberFlow);
 		}
 
-		this.requestWindowFeature(Window.FEATURE_NO_TITLE);
 		setContentView(R.layout.main);
 		View webviewContainer = findViewById(R.id.lytWebView);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
@@ -170,8 +176,9 @@ public class EmbeddedBrowserActivity extends Activity {
 
 	@Override
 	protected void onNewIntent(Intent intent) {
-		Uri appLinkData = intent.getData();
-		browseTo(appLinkData);
+		super.onNewIntent(intent);
+		setIntent(intent);
+		if (container != null) { browseTo(intent.getData()); }
 	}
 
 	@SuppressWarnings("PMD.CallSuperFirst")
@@ -201,6 +208,7 @@ public class EmbeddedBrowserActivity extends Activity {
 
 	@Override
 	protected void onStop() {
+		if (container == null) { super.onStop(); return; }
 		String recentNavigation = container.getUrl();
 		if (isValidNavigationUrl(settings.getAppUrl(), recentNavigation)) {
 			try {
@@ -222,6 +230,7 @@ public class EmbeddedBrowserActivity extends Activity {
 	}
 
 	@Override public void onBackPressed() {
+		if (container == null) { super.onBackPressed(); return; }
 		trace(this, "onBackPressed()");
 		if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.isResetAvailable()) {
 			fairvoiceLoginCoordinator.resetLogin(container);

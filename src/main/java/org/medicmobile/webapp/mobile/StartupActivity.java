@@ -21,13 +21,8 @@ public class StartupActivity extends Activity {
 
 	private void configureAndStartNextActivity() {
 		configureHttpUseragent();
-		if (SettingsStore.in(this).isRoutingUnavailable()) {
-			android.widget.TextView message = new android.widget.TextView(this);
-			message.setText(R.string.login_routing_unavailable);
-			setContentView(message);
-			return;
-		}
 
+		// Dynamic launches enter the same browser readiness gate as app links and notifications.
 		if (hasEnoughFreeSpace()) {
 			startAppActivityChain(this);
 			return;

@@ -9,9 +9,13 @@ final class RoutedSettingsStore extends BrandedSettingsStore {
 	final LoginRouting routing;
 
 	RoutedSettingsStore(SharedPreferences preferences, LoginRouting routing) {
+		this(preferences, routing, true);
+	}
+
+	RoutedSettingsStore(SharedPreferences preferences, LoginRouting routing, boolean restore) {
 		super(preferences, routing.manual.origin);
 		this.preferences = preferences;
-		this.routing = savedRouting(preferences, routing);
+		this.routing = restore ? savedRouting(preferences, routing) : routing;
 		if (!hasSelection()) { clearSelection(); }
 	}
 

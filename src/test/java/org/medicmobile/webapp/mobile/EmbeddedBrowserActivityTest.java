@@ -113,8 +113,13 @@ public class EmbeddedBrowserActivityTest {
 		scenarioRule.getScenario().onActivity(activity -> {
 			WebView webView = activity.findViewById(R.id.wbvMain);
 			verify(webView.getSettings()).setGeolocationEnabled(false);
-			activity.onNewIntent(new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")));
-			verify(webView.getSettings(), never()).setGeolocationEnabled(true);
+			Intent originalIntent = activity.getIntent();
+			try {
+				activity.onNewIntent(new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")));
+				verify(webView.getSettings(), never()).setGeolocationEnabled(true);
+			} finally {
+				activity.setIntent(originalIntent);
+			}
 		});
 	}
 
@@ -308,22 +313,28 @@ public class EmbeddedBrowserActivityTest {
 
 	@Test
 	public void onNewIntent() {
-		Intent intent = mock(Intent.class);
 		String url = "https://example.com";
-		when(intent.getData()).thenReturn(Uri.parse(url));
+		Intent intent = spy(new Intent(ApplicationProvider.getApplicationContext(), EmbeddedBrowserActivity.class)
+			.setData(Uri.parse(url)));
 		try(MockedStatic<MedicLog> medicLogMock = mockStatic(MedicLog.class)) {
 			scenarioRule
 				.getScenario()
 				.onActivity(embeddedBrowserActivity -> {
-					embeddedBrowserActivity.onNewIntent(intent);
+					Intent originalIntent = embeddedBrowserActivity.getIntent();
+					try {
+						embeddedBrowserActivity.onNewIntent(intent);
 
-					verify(intent, times(1)).getData();
-					String expected = SettingsStore.in(embeddedBrowserActivity).getUrlToLoad(Uri.parse(url));
-					medicLogMock.verify(() -> MedicLog.trace(
-						eq(embeddedBrowserActivity),
-						eq("Pointing browser to: %s"),
-						eq(expected)
-					));
+						verify(intent, times(1)).getData();
+						String expected = SettingsStore.in(embeddedBrowserActivity).getUrlToLoad(Uri.parse(url));
+						medicLogMock.verify(() -> MedicLog.trace(
+							eq(embeddedBrowserActivity),
+							eq("Pointing browser to: %s"),
+							eq(expected)
+						));
+					} finally {
+						// ActivityScenario matches lifecycle callbacks to its launch intent.
+						embeddedBrowserActivity.setIntent(originalIntent);
+					}
 				});
 		}
 	}

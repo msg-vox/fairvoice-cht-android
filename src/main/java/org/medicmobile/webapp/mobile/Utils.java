@@ -77,7 +77,7 @@ final class Utils {
 	}
 
 	static void startAppActivityChain(Activity a) {
-		if(SettingsStore.in(a).hasWebappSettings()) {
+		if(!a.getString(R.string.login_routing_url).isEmpty() || SettingsStore.in(a).hasWebappSettings()) {
 			a.startActivity(new Intent(a, EmbeddedBrowserActivity.class));
 		} else {
 			a.startActivity(new Intent(a, SettingsDialogActivity.class));
