@@ -1,7 +1,7 @@
 ADB = ${ANDROID_HOME}/platform-tools/adb
 GRADLE = ./gradlew
 GRADLE_OPTS = --daemon --parallel
-flavor = Unbranded
+flavor = Fairvoice
 abi = x86
 KEYTOOL = keytool
 OPENSSL = openssl
