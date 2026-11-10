@@ -3,16 +3,22 @@ package org.medicmobile.webapp.mobile;
 import android.content.Context;
 import android.content.res.XmlResourceParser;
 import android.net.Uri;
+import android.util.JsonReader;
+import android.util.JsonToken;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.IOException;
+import java.io.StringReader;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
-/** Immutable, flavor-owned login destinations. An empty resource disables routing. */
+/** Immutable login destinations. Only an empty legacy XML resource disables routing. */
 final class LoginRouting {
 	static final class Backend {
 		final String id;
@@ -89,15 +95,11 @@ final class LoginRouting {
 						parser.getAttributeValue(null, "origin"), parser.getAttributeValue(null, "loginPath"),
 						parser.getAttributeValue(null, "provider"), parser.getAttributeValue(null, "authOrigin"),
 						parser.getAttributeValue(null, "smsOrigin"));
-					if (backends.put(backend.id, backend) != null) { throw new IllegalArgumentException("Duplicate backend"); }
+					addBackend(backends, backend);
 					break;
 				case "route":
-					String code = parser.getAttributeValue(null, "callingCode");
-					if (code == null || !code.matches("[1-9][0-9]{0,2}")
-						|| routes.containsKey(code)) {
-						throw new IllegalArgumentException("Invalid or duplicate calling code");
-					}
-					routes.put(code, parser.getAttributeValue(null, "backend"));
+					addRoute(routes, parser.getAttributeValue(null, "callingCode"),
+						parser.getAttributeValue(null, "backend"));
 					break;
 				default:
 					throw new IllegalArgumentException("Unknown login routing element");
@@ -105,6 +107,103 @@ final class LoginRouting {
 		}
 		if (manualId == null && backends.isEmpty() && routes.isEmpty()) { return null; }
 		return new LoginRouting(backends, routes, manualId);
+	}
+
+	/** Parses one complete version 1 document, or throws without publishing a partial model. */
+	static LoginRouting parseJson(String document) {
+		if (document == null) { throw new IllegalArgumentException("Missing login routing JSON"); }
+		try (JsonReader reader = new JsonReader(new StringReader(document))) {
+			Map<String, Backend> backends = new LinkedHashMap<>();
+			Map<String, String> routes = new LinkedHashMap<>();
+			Set<String> fields = new HashSet<>();
+			String manualId = null;
+			reader.beginObject();
+			while (reader.hasNext()) {
+				String field = reader.nextName();
+				if (!fields.add(field)) { throw new IllegalArgumentException("Duplicate routing field"); }
+				switch (field) {
+					case "schemaVersion":
+						if (reader.peek() != JsonToken.NUMBER || !"1".equals(reader.nextString())) {
+							throw new IllegalArgumentException("Unsupported routing schema version");
+						}
+						break;
+					case "manual":
+						manualId = readString(reader);
+						break;
+					case "backends":
+						backends = readBackends(reader);
+						break;
+					case "routes":
+						routes = readRoutes(reader);
+						break;
+					default:
+						reader.skipValue();
+				}
+			}
+			reader.endObject();
+			if (!fields.containsAll(Arrays.asList("schemaVersion", "manual", "backends", "routes"))
+				|| reader.peek() != JsonToken.END_DOCUMENT) {
+				throw new IllegalArgumentException("Incomplete login routing JSON");
+			}
+			return new LoginRouting(backends, routes, manualId);
+		} catch (IOException | IllegalStateException exception) {
+			throw new IllegalArgumentException("Invalid login routing JSON", exception);
+		}
+	}
+
+	private static Map<String, Backend> readBackends(JsonReader reader) throws IOException {
+		Map<String, Backend> backends = new LinkedHashMap<>();
+		reader.beginArray();
+		while (reader.hasNext()) {
+			Map<String, String> values = readFields(reader,
+				"id", "origin", "loginPath", "provider", "authOrigin", "smsOrigin");
+			addBackend(backends, new Backend(values.get("id"), values.get("origin"),
+				values.get("loginPath"), values.get("provider"),
+				values.get("authOrigin"), values.get("smsOrigin")));
+		}
+		reader.endArray();
+		return backends;
+	}
+
+	private static Map<String, String> readRoutes(JsonReader reader) throws IOException {
+		Map<String, String> routes = new LinkedHashMap<>();
+		reader.beginArray();
+		while (reader.hasNext()) {
+			Map<String, String> values = readFields(reader, "callingCode", "backend");
+			addRoute(routes, values.get("callingCode"), values.get("backend"));
+		}
+		reader.endArray();
+		return routes;
+	}
+
+	private static Map<String, String> readFields(JsonReader reader, String... names) throws IOException {
+		Map<String, String> values = new LinkedHashMap<>();
+		Set<String> fields = new HashSet<>();
+		reader.beginObject();
+		while (reader.hasNext()) {
+			String field = reader.nextName();
+			if (!fields.add(field)) { throw new IllegalArgumentException("Duplicate routing field"); }
+			if (Arrays.asList(names).contains(field)) { values.put(field, readString(reader)); }
+			else { reader.skipValue(); }
+		}
+		reader.endObject();
+		return values;
+	}
+
+	private static String readString(JsonReader reader) throws IOException {
+		if (reader.peek() != JsonToken.STRING) { throw new IllegalArgumentException("Expected routing string"); }
+		return reader.nextString();
+	}
+
+	private static void addBackend(Map<String, Backend> backends, Backend backend) {
+		if (backends.put(backend.id, backend) != null) { throw new IllegalArgumentException("Duplicate backend"); }
+	}
+
+	private static void addRoute(Map<String, String> routes, String code, String backendId) {
+		if (code == null || !code.matches("[1-9][0-9]{0,2}") || routes.containsKey(code)) {
+			throw new IllegalArgumentException("Invalid or duplicate calling code");
+		}
+		routes.put(code, backendId);
 	}
 
 	static boolean hasOrigin(String url, String origin) {
