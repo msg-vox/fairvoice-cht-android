@@ -20,6 +20,10 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.Intent;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import android.net.Uri;
 import android.view.View;
 import android.webkit.GeolocationPermissions;
@@ -71,8 +75,39 @@ public class EmbeddedBrowserActivityTest {
 		}
 	}
 
+	public static class RoutingInitRule implements TestRule {
+		@Override
+		public Statement apply(Statement base, Description description) {
+			return new Statement() {
+				@Override
+				public void evaluate() throws Throwable {
+					Context context = ApplicationProvider.getApplicationContext();
+					SharedPreferences preferences = context.getSharedPreferences(SettingsStore.class.getName(), Context.MODE_PRIVATE);
+					preferences.edit().clear().commit();
+					String endpoint = context.getString(R.string.login_routing_url);
+					LoginRoutingFetcher.Document document = new LoginRoutingFetcher.Document(endpoint,
+						LoginRoutingTest.configuration().toJson(), null);
+					LoginRoutingRepository repository = mock(LoginRoutingRepository.class);
+					when(repository.readLocal(endpoint)).thenReturn(LoginRoutingRepository.Result.valid(document));
+					when(repository.refresh(eq(endpoint), any())).thenAnswer(invocation -> {
+						LoginRoutingRepository.Subscription subscription = new LoginRoutingRepository.Subscription(invocation.getArgument(1));
+						new Handler(Looper.getMainLooper()).post(() -> subscription.deliver(LoginRoutingRepository.Result.valid(document)));
+						return subscription;
+					});
+					try (MockedStatic<LoginRoutingRepository> mocked = mockStatic(LoginRoutingRepository.class)) {
+						mocked.when(() -> LoginRoutingRepository.in(any())).thenReturn(repository);
+						base.evaluate();
+					} finally {
+						preferences.edit().clear().commit();
+					}
+				}
+			};
+		}
+	}
+
 	@Rule
-	public TestRule ruleChain = RuleChain.outerRule(new WorkManagerInitRule()).around(scenarioRule);
+	public TestRule ruleChain = RuleChain.outerRule(new WorkManagerInitRule())
+		.around(new RoutingInitRule()).around(scenarioRule);
 
 	@Implements(WebView.class)
 	public static class GeolocationCheckingWebView extends ShadowWebView {
@@ -325,7 +360,7 @@ public class EmbeddedBrowserActivityTest {
 						embeddedBrowserActivity.onNewIntent(intent);
 
 						verify(intent, times(1)).getData();
-						String expected = SettingsStore.in(embeddedBrowserActivity).getUrlToLoad(Uri.parse(url));
+						String expected = LoginRouting.load(embeddedBrowserActivity).manual.loginUrl();
 						medicLogMock.verify(() -> MedicLog.trace(
 							eq(embeddedBrowserActivity),
 							eq("Pointing browser to: %s"),
