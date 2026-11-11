@@ -211,7 +211,7 @@ public class LoginRoutingTest {
 	}
 
 	@Test public void jsonPreservesOriginAndLoginPathRestrictions() throws Exception {
-		for (String field : new String[] { "origin", "authOrigin", "smsOrigin" }) {
+		for (String field : new String[] { "origin", "authOrigin" }) {
 			for (String origin : new String[] { "http://example.org", "https://user:pass@example.org",
 				"https://example.org/", "https://example.org/path", "https://example.org?query=1",
 				"https://example.org#fragment", "https://example.org:443", "/relative", "" }) {
@@ -224,6 +224,26 @@ public class LoginRoutingTest {
 			"/medic/login?query=1", "/medic/login#fragment" }) {
 			JSONObject document = jsonFixture();
 			document.getJSONArray("backends").getJSONObject(0).put("loginPath", path);
+			assertInvalidJson(document);
+		}
+	}
+
+	@Test public void smsBasePreservesConfiguredPathAndRoundTrips() throws Exception {
+		for (String base : new String[] { "https://example.org/", "https://example.org/custom/sms/",
+			"https://example.org/custom/sms" }) {
+			JSONObject document = jsonFixture();
+			document.getJSONArray("backends").getJSONObject(0).put("smsOrigin", base);
+			LoginRouting routing = LoginRouting.parseJson(document.toString());
+			String normalized = base.endsWith("/") ? base : base + "/";
+			assertEquals(normalized, routing.backend("cote").smsOrigin);
+			assertEquals(android.net.Uri.parse(normalized).getPath() + "authorize",
+				routing.backend("cote").smsPath("authorize"));
+			assertEquals(normalized, LoginRouting.parseJson(routing.toJson()).backend("cote").smsOrigin);
+		}
+		for (String base : new String[] { "http://example.org/sms/", "https://user@example.org/sms/",
+			"https://example.org:443/sms/", "https://example.org/sms/?a=b", "https://example.org/sms/#x" }) {
+			JSONObject document = jsonFixture();
+			document.getJSONArray("backends").getJSONObject(0).put("smsOrigin", base);
 			assertInvalidJson(document);
 		}
 	}

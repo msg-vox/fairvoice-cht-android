@@ -108,8 +108,8 @@ public class LoginRoutingLifecycleTest {
 		RoutedSettingsStore attempt = coordinator.settings();
 		page(attempt.selected().loginUrl(), "login");
 		page(attempt.selected().authOrigin + "/auth/v1/oidc/authorize", "rauthy");
-		page(attempt.selected().smsOrigin + "/sms-idp/authorize", "phone");
-		page(attempt.selected().smsOrigin + "/sms-idp/login/start", "code");
+		page(attempt.selected().smsOrigin + "authorize", "phone");
+		page(attempt.selected().smsOrigin + "login/start", "code");
 		assertEquals(FairvoiceLoginCoordinator.State.AWAITING_SMS, coordinator.getState());
 		publishReplacement();
 		backgroundRefresh();
@@ -117,7 +117,7 @@ public class LoginRoutingLifecycleTest {
 		assertSame(attempt, coordinator.settings());
 		assertEquals(FairvoiceLoginCoordinator.State.AWAITING_SMS, coordinator.getState());
 		assertEquals("Fairvoice SMS Cote", attempt.selected().provider);
-		assertEquals("https://users-cote.fairvoice.net", attempt.selected().smsOrigin);
+		assertEquals("https://users-cote.fairvoice.net/sms-idp/", attempt.selected().smsOrigin);
 		coordinator.chooseManualLogin();
 		assertSame(attempt, coordinator.settings());
 		assertEquals(2, validators.size());

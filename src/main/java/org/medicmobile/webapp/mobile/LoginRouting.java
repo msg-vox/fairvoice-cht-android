@@ -38,8 +38,10 @@ final class LoginRouting {
 			this.loginPath = loginPath;
 			this.provider = provider;
 			this.authOrigin = authOrigin == null ? null : checkedOrigin(authOrigin);
-			this.smsOrigin = smsOrigin == null ? null : checkedOrigin(smsOrigin);
+			this.smsOrigin = smsOrigin == null ? null : checkedSmsBase(smsOrigin);
 		}
+
+		String smsPath(String route) { return Uri.parse(smsOrigin).getPath() + route; }
 
 		String loginUrl() { return origin + loginPath; }
 	}
@@ -229,6 +231,14 @@ final class LoginRouting {
 		Uri expected = Uri.parse(origin);
 		return "https".equals(uri.getScheme()) && uri.getUserInfo() == null
 			&& expected.getHost().equals(uri.getHost()) && expected.getPort() == uri.getPort();
+	}
+
+	/** smsOrigin is a base URL, including the deployment's path prefix. */
+	private static String checkedSmsBase(String value) {
+		Uri uri = Uri.parse(value);
+		checkedOrigin(uri.buildUpon().path("").build().toString());
+		String path = uri.getEncodedPath();
+		return value + (path.endsWith("/") ? "" : "/");
 	}
 
 	private static String checkedOrigin(String value) {

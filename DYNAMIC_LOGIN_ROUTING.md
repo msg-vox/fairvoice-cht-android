@@ -23,7 +23,7 @@ Use one complete JSON document containing all destinations currently represented
       "loginPath": "/medic/login",
       "provider": "Fairvoice SMS Cote",
       "authOrigin": "https://auth.fairvoice.net",
-      "smsOrigin": "https://users-cote.fairvoice.net"
+      "smsOrigin": "https://users-cote.fairvoice.net/sms-idp/"
     },
     {
       "id": "manual",
@@ -97,3 +97,5 @@ The full URL is a per-flavor deployment configuration value. This plan does not 
 - Run Fairvoice unit tests and lint, the existing login instrumentation tests, and the unbranded regression suite.
 
 Acceptance: routing changes take effect for the next login without rebuilding the APK; existing offline sessions remain usable; flavors without a routing URL retain their current behavior.
+
+The `smsOrigin` field is the full HTTPS SMS provider base URL, including its deployment path prefix. Android appends `authorize`, `login/start`, and `login/verify` to this base; a missing trailing slash is normalized. The host, scheme, and credential restrictions still apply.

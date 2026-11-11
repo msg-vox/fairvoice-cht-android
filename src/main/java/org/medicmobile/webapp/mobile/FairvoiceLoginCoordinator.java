@@ -37,15 +37,22 @@ final class FairvoiceLoginCoordinator {
 	private static final String RETURN_PROBE = "(function(){return " +
 		"document.querySelector('app-root > div.app-root.bootstrapped')" +
 		"&&!document.querySelector('#login-sso')?'complete':''})()";
-	private static final String SMS_PROBE = "(function(){if(document.querySelector('p.error')" +
-		"&&document.querySelector('input[name=\"otp\"]'))return 'error';" +
-		"if(document.querySelector('form[action=\"/sms-idp/login/verify\"] input[name=\"otp\"]'))" +
-		"return 'code';" +
-		"return document.querySelector('form[action=\"/sms-idp/login/start\"] input[name=\"identity\"]')" +
-		"?'phone':''})()";
 	private static final String CLICK_SSO = "(function(){var button=" +
 		"document.querySelector('form#form[action=\"/medic/login\"] button#login-sso');" +
 		"if(!button)return 'missing';button.click();return 'clicked'})()";
+
+	private String smsProbe() {
+		return "(function(){if(document.querySelector('p.error')" +
+			"&&document.querySelector('input[name=\"otp\"]'))return 'error';" +
+			"var code=" + smsForm("login/verify") + ",phone=" + smsForm("login/start") + ";" +
+			"if(code&&code.querySelector('input[name=\"otp\"]'))return 'code';" +
+			"return phone&&phone.querySelector('input[name=\"identity\"]')?'phone':''})()";
+	}
+
+	private String smsForm(String route) {
+		return "Array.prototype.filter.call(document.forms,function(f){return f.getAttribute('action')===" +
+			JSONObject.quote(backend.smsPath(route)) + "})[0]";
+	}
 
 	private RoutedSettingsStore settings;
 	interface Preparation { LoginRoutingRepository.Subscription refresh(java.util.function.Consumer<LoginRouting> callback); }
@@ -225,10 +232,10 @@ final class FairvoiceLoginCoordinator {
 
 	void onNavigationStarted(String url) {
 		if (destroyed || preparing || preparationFailed || state == State.PRE_AUTH_PHONE || (choosingLogin && "about:blank".equals(url))) { return; }
-		if (smsRetriever != null && (!isSmsPath(url, "/sms-idp/authorize", "/sms-idp/login/start")
-			&& !isSmsPath(url, "/sms-idp/login/verify", "/sms-idp/login/verify")
+		if (smsRetriever != null && (!isSmsPath(url, "authorize", "login/start")
+			&& !isSmsPath(url, "login/verify", "login/verify")
 			|| ((state == State.AWAITING_SMS || state == State.CODE_ENTRY)
-				&& isSmsPath(url, "/sms-idp/authorize", "/sms-idp/authorize")))) {
+				&& isSmsPath(url, "authorize", "authorize")))) {
 			smsRetriever.stop();
 		}
 		if (phoneFormListener != null) { phoneFormListener.onPhoneFormLeft(); }
@@ -326,15 +333,15 @@ final class FairvoiceLoginCoordinator {
 	private void probe(WebView view, String url, Page page, long navigation, long attempt, int count) {
 		if (!isProbeCurrent(view, url, page, navigation, attempt)) { return; }
 		String script = page == Page.CHT_LOGIN ? LOGIN_PROBE : page == Page.CHT_RETURN
-			? RETURN_PROBE : page == Page.RAUTHY ? providerScript(false) : SMS_PROBE;
+			? RETURN_PROBE : page == Page.RAUTHY ? providerScript(false) : smsProbe();
 		view.evaluateJavascript(script, result -> {
 			if (!isProbeCurrent(view, url, page, navigation, attempt)) { return; }
 			String match = decode(result);
 			if (page == Page.SMS && "phone".equals(match) && phoneSubmitted) { return; }
 			if (page == Page.SMS && (("phone".equals(match)
-				&& !isSmsPath(url, "/sms-idp/authorize", "/sms-idp/login/start"))
+				&& !isSmsPath(url, "authorize", "login/start"))
 				|| ("code".equals(match)
-				&& !isSmsPath(url, "/sms-idp/login/start", "/sms-idp/login/verify")))) {
+				&& !isSmsPath(url, "login/start", "login/verify")))) {
 				match = "";
 			}
 			if (accept(page, match)) {
@@ -386,7 +393,7 @@ final class FairvoiceLoginCoordinator {
 	boolean submitPhoneNumber(WebView view, String number) {
 		if (Looper.myLooper() != Looper.getMainLooper() || number == null
 			|| !isPhoneFormCurrent(view, navigationId, attemptId)) { return false; }
-		String script = fillAndSubmit("/sms-idp/login/start", "identity", number);
+		String script = fillAndSubmit("login/start", "identity", number);
 		return runScriptOnce(view, currentUrl, Page.SMS, State.PHONE_ENTRY,
 			"phone", script, "submitted");
 	}
@@ -394,7 +401,7 @@ final class FairvoiceLoginCoordinator {
 	boolean isPhoneFormCurrent(WebView view, long navigation, long attempt) {
 		return phoneFormNavigationId == navigationId && state == State.PHONE_ENTRY
 			&& isCurrent(view, currentUrl, navigation, attempt)
-			&& isSmsPath(currentUrl, "/sms-idp/authorize", "/sms-idp/login/start");
+			&& isSmsPath(currentUrl, "authorize", "login/start");
 	}
 
 	/** Called only after a code has been received for this attempt. */
@@ -402,15 +409,15 @@ final class FairvoiceLoginCoordinator {
 		if (Looper.myLooper() != Looper.getMainLooper() || code == null
 			|| codeFormNavigationId != navigationId
 			|| !isCurrent(view, currentUrl, navigationId, attemptId)
-			|| !isSmsPath(currentUrl, "/sms-idp/login/start", "/sms-idp/login/verify")
+			|| !isSmsPath(currentUrl, "login/start", "login/verify")
 			|| state != State.CODE_ENTRY) { return false; }
-		String script = fillAndSubmit("/sms-idp/login/verify", "otp", code);
+		String script = fillAndSubmit("login/verify", "otp", code);
 		return runScriptOnce(view, currentUrl, Page.SMS, State.CODE_ENTRY,
 			"code", script, "submitted");
 	}
 
-	private static String fillAndSubmit(String action, String name, String value) {
-		return "(function(){var form=document.querySelector('form[action=\"" + action + "\"]');" +
+	private String fillAndSubmit(String action, String name, String value) {
+		return "(function(){var form=" + smsForm(action) + ";" +
 			"var input=form&&form.querySelector('input[name=\"" + name + "\"]');" +
 			"var button=form&&form.querySelector('button[type=\"submit\"]');" +
 			"if(!input||!button)return 'missing';" +
@@ -447,7 +454,7 @@ final class FairvoiceLoginCoordinator {
 	private boolean isSmsPath(String url, String first, String second) {
 		if (pageFor(url) != Page.SMS) { return false; }
 		String path = Uri.parse(url).getPath();
-		return first.equals(path) || second.equals(path);
+		return backend.smsPath(first).equals(path) || backend.smsPath(second).equals(path);
 	}
 
 	private boolean isCurrent(WebView view, String url, long navigation, long attempt) {
@@ -624,8 +631,8 @@ final class FairvoiceLoginCoordinator {
 			if ("/auth/v1/oidc/authorize".equals(path)) { return Page.RAUTHY; }
 			if ("/auth/v1/providers/callback".equals(path)) { return Page.PROVIDER_CALLBACK; }
 		} else if (LoginRouting.hasOrigin(url, backend.smsOrigin)
-			&& ("/sms-idp/authorize".equals(path) || "/sms-idp/login/start".equals(path)
-				|| "/sms-idp/login/verify".equals(path))) {
+			&& (backend.smsPath("authorize").equals(path) || backend.smsPath("login/start").equals(path)
+				|| backend.smsPath("login/verify").equals(path))) {
 			return Page.SMS;
 		}
 		return Page.OTHER;

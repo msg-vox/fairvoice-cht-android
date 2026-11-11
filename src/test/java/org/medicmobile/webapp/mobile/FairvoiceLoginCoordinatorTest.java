@@ -596,6 +596,32 @@ public class FairvoiceLoginCoordinatorTest {
 	}
 
 	@Test
+	public void smsRoutesAndFormActionsUseConfiguredPrefix() throws Exception {
+		JSONObject document = new JSONObject(LoginRoutingTest.configuration().toJson());
+		document.getJSONArray("backends").getJSONObject(0)
+			.put("smsOrigin", "https://users-cote.fairvoice.net/identity/text/");
+		LoginRouting routing = LoginRouting.parseJson(document.toString());
+		android.content.Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
+		RoutedSettingsStore settings = new RoutedSettingsStore(
+			context.getSharedPreferences("custom-sms-path", 0), routing);
+		settings.select(routing.backend("cote"), true);
+		coordinator = new FairvoiceLoginCoordinator(settings);
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE.replace("/sms-idp/", "/identity/text/"), "phone");
+		assertEquals(FairvoiceLoginCoordinator.State.PHONE_ENTRY, coordinator.getState());
+		String phoneScript = scripts.get(scripts.size() - 1);
+		assertTrue(phoneScript.contains(JSONObject.quote("/identity/text/login/start")));
+		assertFalse(phoneScript.contains("/sms-idp/"));
+		navigate(CODE.replace("/sms-idp/", "/identity/text/"), "code");
+		assertEquals(FairvoiceLoginCoordinator.State.AWAITING_SMS, coordinator.getState());
+		coordinator.onCodeAvailable(coordinator.getNavigationId(), coordinator.getAttemptId());
+		assertTrue(coordinator.submitCode(view, "123456"));
+		assertTrue(scripts.get(scripts.size() - 1).contains(JSONObject.quote("/identity/text/login/verify")));
+		assertFalse(scripts.get(scripts.size() - 1).contains("/sms-idp/"));
+	}
+
+	@Test
 	public void phoneAndCodeSubmissionAreScopedAndQuoted() {
 		navigate(LOGIN, "login");
 		navigate(RAUTHY, "rauthy");

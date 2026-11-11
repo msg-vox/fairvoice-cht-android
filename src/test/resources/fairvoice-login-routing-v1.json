@@ -8,7 +8,7 @@
       "loginPath": "/medic/login",
       "provider": "Fairvoice SMS Cote",
       "authOrigin": "https://auth.fairvoice.net",
-      "smsOrigin": "https://users-cote.fairvoice.net"
+      "smsOrigin": "https://users-cote.fairvoice.net/sms-idp/"
     },
     {
       "id": "hredd",
@@ -16,7 +16,7 @@
       "loginPath": "/medic/login",
       "provider": "Fairvoice SMS HREDD",
       "authOrigin": "https://auth.fairvoice.net",
-      "smsOrigin": "https://users-hredd.fairvoice.net"
+      "smsOrigin": "https://users-hredd.fairvoice.net/sms-idp/"
     },
     {
       "id": "staging",
@@ -24,7 +24,7 @@
       "loginPath": "/medic/login",
       "provider": "Fairvoice SMS",
       "authOrigin": "https://auth.fairvoice.net",
-      "smsOrigin": "https://users.fairvoice.net"
+      "smsOrigin": "https://users.fairvoice.net/sms-idp/"
     },
     {
       "id": "manual",
