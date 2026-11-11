@@ -10,7 +10,7 @@ Preserve offline access for existing authenticated sessions. Require a successfu
 
 Add a `login_routing_url` string resource. A host-only HTTPS URL is allowed; paths and query strings are optional. An empty value preserves existing flavor behavior. A configured value enables dynamic routing; failure to download must never silently switch that flavor to ordinary branded settings.
 
-Use one complete JSON document containing all destinations currently represented in Fairvoice's XML:
+Use one complete JSON document containing all login destinations and calling-code routes:
 
 ```json
 {
@@ -82,18 +82,18 @@ Store the validated document, endpoint identity, and ETag atomically in app-priv
 
 The configured endpoint is the authority for login destinations. No additional document-signing system is proposed for this version.
 
-Deploy the sms-idp endpoint before releasing the Android change. Convert the current XML into the initial server document, keeping backend IDs stable. Seed an existing installation's session snapshot from the legacy bundled routing during migration, then require online routing for future logins. Retain legacy XML only for that migration; new installations must fetch routing.
+Deploy the sms-idp endpoint before releasing the Android change. Fairvoice installations start fresh, so no bundled XML configuration or legacy session migration is supported. New installations must fetch routing. Subsequent launches restore the JSON snapshot saved by the selected dynamic session, preserving offline access to completed sessions.
 
 The full URL is a per-flavor deployment configuration value. This plan does not prescribe a hostname or endpoint path.
 
 ## Verification and acceptance
 
 - Test JSON validation, all existing routing cases, unsupported calling codes, and malformed or incomplete documents.
-- Resolve the existing discrepancy where tests expect `44` and `33` to select `cote`, while the XML selects `staging`; preserve the XML's deployed behavior for the initial server document.
+- Verify that calling codes `44` and `33` select `staging` in the JSON fixture.
 - Test first launch, retry, timeout, invalid responses, redirects, oversized responses, `200`, `304`, corrupt caches, and interrupted persistence.
 - Verify that existing sessions open offline and that background routing changes cannot alter their selected deployment.
 - Verify that new login and reset require online revalidation, and that an in-progress login retains its original snapshot.
-- Test process recreation, direct browser entry, notification access, and migration from an existing Fairvoice installation.
+- Test process recreation, direct browser entry, notification access, and restoration of saved dynamic session snapshots.
 - Run Fairvoice unit tests and lint, the existing login instrumentation tests, and the unbranded regression suite.
 
 Acceptance: routing changes take effect for the next login without rebuilding the APK; existing offline sessions remain usable; flavors without a routing URL retain their current behavior.

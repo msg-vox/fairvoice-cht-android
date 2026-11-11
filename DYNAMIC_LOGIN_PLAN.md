@@ -1,5 +1,10 @@
 # Dynamic login routing implementation plan
 
+> Historical implementation plan. Fairvoice is distributed as fresh installs.
+> Bundled XML routing, static XML loading, and legacy session migration have
+> since been removed. Current routing uses the configured JSON endpoint and
+> saved dynamic session snapshots; see DYNAMIC_LOGIN_ROUTING.md.
+
 ## Goal and working rules
 
 Implement [DYNAMIC_LOGIN_ROUTING.md](DYNAMIC_LOGIN_ROUTING.md) in the ordered steps below. That document defines the behavior and JSON contract; this document sequences the coding work. Do not implement changes to the authentication handshake or phone-number routing rules.

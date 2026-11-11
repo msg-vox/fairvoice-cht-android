@@ -46,7 +46,7 @@ No APK/AAB was built or exercised on a device. Play Console declarations, review
 
 ### 4. High — reviewers need reusable access beyond SMS login
 
-**Evidence:** `src/fairvoice/res/xml/login_routing.xml` routes phone prefixes to distinct backends; UK and French numbers use the backend named `staging`. A separate manual-login backend points to `https://playstore.fairvoice.net`. `FairvoiceLoginOverlay` exposes Manual login, so a potential review path already exists.
+**Evidence:** `configuration.json` routes phone prefixes to distinct backends; UK and French numbers use the backend named `staging`. A separate manual-login backend points to `https://playstore.fairvoice.net`. `FairvoiceLoginOverlay` exposes Manual login, so a potential review path already exists.
 
 **Risk:** An OTP tied to a staff phone, an empty demo deployment, or credentials that only expose one restricted part of the app can prevent meaningful review. The code cannot establish that the manual backend has working credentials or representative surveys. Routing real users to a staging-named backend also warrants checking that it is maintained and appropriate for production.
 

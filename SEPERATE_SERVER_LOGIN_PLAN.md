@@ -1,5 +1,10 @@
 # Separate server login plan
 
+> Historical implementation plan. Fairvoice is distributed as fresh installs.
+> Bundled XML routing, static XML loading, and legacy session migration have
+> since been removed. Current routing uses the configured JSON endpoint and
+> saved dynamic session snapshots; see DYNAMIC_LOGIN_ROUTING.md.
+
 Status: implementation steps 1–5 are complete. Local regression verification is recorded below; deployment/device acceptance remains a rollout prerequisite.
 
 ## Implementation record (2026-10-30)
