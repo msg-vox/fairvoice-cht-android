@@ -11,7 +11,7 @@ import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
 public class RoutedSettingsStoreTest {
-	@Test public void migratesAndRestoresOnlySelectedOrigin() throws Exception {
+	@Test public void restoresOnlySelectedOrigin() throws Exception {
 		Context context = ApplicationProvider.getApplicationContext();
 		SharedPreferences prefs = context.getSharedPreferences("routing-test", Context.MODE_PRIVATE);
 		prefs.edit().clear().putString("last-url", "https://cht-staging.fairvoice.net/#/tasks")
@@ -37,24 +37,23 @@ public class RoutedSettingsStoreTest {
 		assertFalse(new RoutedSettingsStore(prefs, routing).hasSelection());
 	}
 
-	@Test public void dynamicMigrationRequiresCompletedValidSelection() throws Exception {
+	@Test public void dynamicRestoreRequiresValidSavedSnapshot() throws Exception {
 		Context context = ApplicationProvider.getApplicationContext();
 		SharedPreferences prefs = context.getSharedPreferences("dynamic-session", Context.MODE_PRIVATE);
 		prefs.edit().clear().commit();
+		assertNull(RoutedSettingsStore.dynamic(prefs));
+		prefs.edit().putString("login-backend", "cote").putString("login-method", "automatic").commit();
+		assertNull(RoutedSettingsStore.dynamic(prefs));
+		assertFalse(prefs.contains("login-session-routing"));
 		LoginRouting routing = LoginRoutingTest.configuration();
-		assertNull(RoutedSettingsStore.dynamic(prefs, routing));
-		prefs.edit().putString("login-backend", "cote").putString("login-method", "automatic")
-			.putBoolean("login-pending", true).commit();
-		assertNull(RoutedSettingsStore.dynamic(prefs, routing));
-		prefs.edit().putBoolean("login-pending", false).commit();
-		RoutedSettingsStore migrated = RoutedSettingsStore.dynamic(prefs, routing);
-		assertEquals("https://cote.fairvoice.net", migrated.getAppUrl());
-		assertEquals(migrated.getAppUrl(), RoutedSettingsStore.dynamic(prefs, null).getAppUrl());
-		String snapshot = prefs.getString("login-session-routing", null);
-		assertEquals(snapshot, routing.toJson());
-		assertEquals(snapshot, prefs.getString("login-session-routing", null));
+		RoutedSettingsStore settings = new RoutedSettingsStore(prefs, routing);
+		settings.select(routing.backend("cote"), true);
+		assertTrue(RoutedSettingsStore.dynamic(prefs).isLoginPending());
+		settings.markAuthenticated();
+		assertEquals("https://cote.fairvoice.net", RoutedSettingsStore.dynamic(prefs).getAppUrl());
+		assertFalse(RoutedSettingsStore.dynamic(prefs).isLoginPending());
 		prefs.edit().putString("login-session-routing", "broken").commit();
-		assertNull(RoutedSettingsStore.dynamic(prefs, routing));
+		assertNull(RoutedSettingsStore.dynamic(prefs));
 		assertEquals("cote", prefs.getString("login-backend", null));
 	}
 }

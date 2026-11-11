@@ -347,8 +347,9 @@ public class EmbeddedBrowserActivityTest {
 	}
 
 	@Test
-	public void onNewIntent() {
+	public void onNewIntent() throws Exception {
 		String url = "https://example.com";
+		String manualUrl = LoginRoutingTest.configuration().manual.loginUrl();
 		Intent intent = spy(new Intent(ApplicationProvider.getApplicationContext(), EmbeddedBrowserActivity.class)
 			.setData(Uri.parse(url)));
 		try(MockedStatic<MedicLog> medicLogMock = mockStatic(MedicLog.class)) {
@@ -360,7 +361,7 @@ public class EmbeddedBrowserActivityTest {
 						embeddedBrowserActivity.onNewIntent(intent);
 
 						verify(intent, times(1)).getData();
-						String expected = LoginRouting.load(embeddedBrowserActivity).manual.loginUrl();
+						String expected = manualUrl;
 						medicLogMock.verify(() -> MedicLog.trace(
 							eq(embeddedBrowserActivity),
 							eq("Pointing browser to: %s"),
@@ -376,7 +377,7 @@ public class EmbeddedBrowserActivityTest {
 	@Test
 	public void freshInstallShowsChoicesOnlyWhenRoutingIsConfigured() {
 		scenarioRule.getScenario().onActivity(activity ->
-			assertEquals(LoginRouting.load(activity) == null ? View.GONE : View.VISIBLE,
+			assertEquals(activity.getString(R.string.login_routing_url).isEmpty() ? View.GONE : View.VISIBLE,
 				activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility()));
 	}
 
@@ -402,7 +403,7 @@ public class EmbeddedBrowserActivityTest {
 		});
 		scenarioRule.getScenario().recreate();
 		scenarioRule.getScenario().onActivity(activity ->
-			assertEquals(LoginRouting.load(activity) == null ? View.GONE : View.VISIBLE,
+			assertEquals(activity.getString(R.string.login_routing_url).isEmpty() ? View.GONE : View.VISIBLE,
 				activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility()));
 	}
 

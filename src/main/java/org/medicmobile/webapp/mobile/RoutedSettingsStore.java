@@ -30,24 +30,14 @@ final class RoutedSettingsStore extends BrandedSettingsStore {
 		catch (IllegalArgumentException exception) { return fallback; }
 	}
 
-	static RoutedSettingsStore dynamic(SharedPreferences preferences, LoginRouting legacy) {
-		boolean saved = preferences.contains("login-session-routing");
-		if (saved) {
-			try { legacy = LoginRouting.parseJson(preferences.getString("login-session-routing", null)); }
-			catch (IllegalArgumentException exception) { return null; }
-		}
-		if (!saved && (legacy == null || preferences.getBoolean("login-pending", false))) { return null; }
-		if (legacy == null) { return null; }
-		LoginRouting.Backend backend = legacy.backend(preferences.getString("login-backend", null));
-		String method = preferences.getString("login-method", null);
-		if (backend == null || !("manual".equals(method) && backend == legacy.manual
-			|| "automatic".equals(method) && backend.provider != null)) { return null; }
-		RoutedSettingsStore store = new RoutedSettingsStore(preferences, legacy);
-		if (!store.hasSelection()) { return null; }
-		if (!saved && !preferences.edit().putString("login-session-routing", legacy.toJson()).commit()) {
-			return null;
-		}
-		return store;
+	static RoutedSettingsStore dynamic(SharedPreferences preferences) {
+		String saved = preferences.getString("login-session-routing", null);
+		if (saved == null) { return null; }
+		LoginRouting routing;
+		try { routing = LoginRouting.parseJson(saved); }
+		catch (IllegalArgumentException exception) { return null; }
+		RoutedSettingsStore store = new RoutedSettingsStore(preferences, routing);
+		return store.hasSelection() ? store : null;
 	}
 
 	boolean hasSelection() {

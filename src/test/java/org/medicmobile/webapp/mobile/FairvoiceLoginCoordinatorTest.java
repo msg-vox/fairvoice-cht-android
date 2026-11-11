@@ -151,7 +151,7 @@ public class FairvoiceLoginCoordinatorTest {
 		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
 		assertFalse(coordinator.settings().isLoginPending());
 		android.content.Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
-		RoutedSettingsStore restored = RoutedSettingsStore.dynamic(context.getSharedPreferences("coordinator-test", 0), null);
+		RoutedSettingsStore restored = RoutedSettingsStore.dynamic(context.getSharedPreferences("coordinator-test", 0));
 		assertEquals("manual", restored.selected().id);
 		assertTrue(restored.routing.backend("cote") == null);
 		coordinator.onNavigationStarted("https://playstore.fairvoice.net/medic/login");

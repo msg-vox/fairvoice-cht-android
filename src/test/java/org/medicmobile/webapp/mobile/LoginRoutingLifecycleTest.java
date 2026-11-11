@@ -137,7 +137,7 @@ public class LoginRoutingLifecycleTest {
 		backgroundRefresh();
 		publishReplacement();
 		backgroundRefresh();
-		RoutedSettingsStore restarted = RoutedSettingsStore.dynamic(preferences, null);
+		RoutedSettingsStore restarted = RoutedSettingsStore.dynamic(preferences);
 		assertEquals("https://cote.fairvoice.net", restarted.getAppUrl());
 		createCoordinator(restarted);
 		offline = true;
@@ -146,15 +146,15 @@ public class LoginRoutingLifecycleTest {
 		coordinator.onNavigationStarted(restarted.selected().loginUrl());
 		work.remove().run();
 		assertTrue(coordinator.isPreparationBlocked());
-		assertFalse(RoutedSettingsStore.dynamic(preferences, null).isLoginPending());
+		assertFalse(RoutedSettingsStore.dynamic(preferences).isLoginPending());
 		offline = false;
 		coordinator.retryPreparation();
 		work.remove().run();
 		assertFalse(coordinator.isPreparationBlocked());
-		assertEquals("https://cote.fairvoice.net", RoutedSettingsStore.dynamic(preferences, null).getAppUrl());
+		assertEquals("https://cote.fairvoice.net", RoutedSettingsStore.dynamic(preferences).getAppUrl());
 		coordinator.startAutomaticLogin(view);
 		assertTrue(coordinator.confirmNumber(view, "+2250701234567"));
-		assertEquals("https://replacement.example", RoutedSettingsStore.dynamic(preferences, null).getAppUrl());
-		assertTrue(RoutedSettingsStore.dynamic(preferences, null).isLoginPending());
+		assertEquals("https://replacement.example", RoutedSettingsStore.dynamic(preferences).getAppUrl());
+		assertTrue(RoutedSettingsStore.dynamic(preferences).isLoginPending());
 	}
 }

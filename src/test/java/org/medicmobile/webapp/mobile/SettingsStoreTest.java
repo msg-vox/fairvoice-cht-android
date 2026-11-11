@@ -66,10 +66,7 @@ public class SettingsStoreTest {
 		when(resources.getString(R.string.app_host)).thenReturn(host);
 		when(resources.getString(R.string.scheme)).thenReturn("https");
 		when(resources.getBoolean(R.bool.allowCustomHosts)).thenReturn(true);
-		try (org.mockito.MockedStatic<LoginRouting> routing = org.mockito.Mockito.mockStatic(LoginRouting.class);
-			org.mockito.MockedStatic<LoginRoutingRepository> repository = org.mockito.Mockito.mockStatic(LoginRoutingRepository.class)) {
-			// The upstream unbranded and ordinary branded resources have empty routing XML.
-			routing.when(() -> LoginRouting.load(activity)).thenReturn(null);
+		try (org.mockito.MockedStatic<LoginRoutingRepository> repository = org.mockito.Mockito.mockStatic(LoginRoutingRepository.class)) {
 			SettingsStore store = SettingsStore.in(activity);
 			assertEquals(configurable, store.allowsConfiguration());
 			assertFalse(store.isRoutingUnavailable());

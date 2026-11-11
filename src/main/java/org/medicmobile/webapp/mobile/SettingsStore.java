@@ -94,12 +94,10 @@ public abstract class SettingsStore {
 				SettingsStore.class.getName(),
 				Context.MODE_PRIVATE);
 
-		LoginRouting routing = LoginRouting.load(ctx);
 		if (!ctx.getString(R.string.login_routing_url).isEmpty()) {
-			RoutedSettingsStore session = RoutedSettingsStore.dynamic(prefs, routing);
+			RoutedSettingsStore session = RoutedSettingsStore.dynamic(prefs);
 			return session == null ? new UnavailableRoutingSettingsStore(prefs) : session;
 		}
-		if (routing != null) { return new RoutedSettingsStore(prefs, routing); }
 
 		String appHost = ctx.getResources().getString(R.string.app_host);
 		String scheme = ctx.getResources().getString(R.string.scheme);

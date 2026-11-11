@@ -1,13 +1,9 @@
 package org.medicmobile.webapp.mobile;
 
-import android.content.Context;
-import android.content.res.XmlResourceParser;
 import android.net.Uri;
 import android.util.JsonReader;
 import android.util.JsonToken;
 
-import org.xmlpull.v1.XmlPullParser;
-import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.IOException;
 import java.io.StringReader;
@@ -18,7 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** Immutable login destinations. Only an empty legacy XML resource disables routing. */
+/** Immutable login destinations parsed from a versioned JSON document. */
 final class LoginRouting {
 	static final class Backend {
 		final String id;
@@ -89,43 +85,6 @@ final class LoginRouting {
 		if (number == null || !number.equals(FairvoicePhoneNumbers.normalize(number, null))) { return null; }
 		String region = FairvoicePhoneNumbers.regionOfInternationalNumber(number);
 		return backends.get(routes.get(Integer.toString(FairvoicePhoneNumbers.callingCode(region))));
-	}
-
-	static LoginRouting load(Context context) {
-		try (XmlResourceParser parser = context.getResources().getXml(R.xml.login_routing)) {
-			return parse(parser);
-		} catch (IOException | XmlPullParserException exception) {
-			throw new IllegalArgumentException("Invalid login routing resource", exception);
-		}
-	}
-
-	static LoginRouting parse(XmlPullParser parser) throws IOException, XmlPullParserException {
-		Map<String, Backend> backends = new LinkedHashMap<>();
-		Map<String, String> routes = new LinkedHashMap<>();
-		String manualId = null;
-		while (parser.next() != XmlPullParser.END_DOCUMENT) {
-			if (parser.getEventType() != XmlPullParser.START_TAG) { continue; }
-			switch (parser.getName()) {
-				case "login-routing":
-					manualId = parser.getAttributeValue(null, "manual");
-					break;
-				case "backend":
-					Backend backend = new Backend(parser.getAttributeValue(null, "id"),
-						parser.getAttributeValue(null, "origin"), parser.getAttributeValue(null, "loginPath"),
-						parser.getAttributeValue(null, "provider"), parser.getAttributeValue(null, "authOrigin"),
-						parser.getAttributeValue(null, "smsOrigin"));
-					addBackend(backends, backend);
-					break;
-				case "route":
-					addRoute(routes, parser.getAttributeValue(null, "callingCode"),
-						parser.getAttributeValue(null, "backend"));
-					break;
-				default:
-					throw new IllegalArgumentException("Unknown login routing element");
-			}
-		}
-		if (manualId == null && backends.isEmpty() && routes.isEmpty()) { return null; }
-		return new LoginRouting(backends, routes, manualId);
 	}
 
 	/** Parses one complete version 1 document, or throws without publishing a partial model. */
