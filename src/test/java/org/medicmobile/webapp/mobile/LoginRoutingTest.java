@@ -30,8 +30,8 @@ public class LoginRoutingTest {
 		LoginRouting routing = configuration();
 		assertEquals("cote", routing.resolve("+2250701234567").id);
 		assertEquals("hredd", routing.resolve("+919876543210").id);
-		assertEquals("cote", routing.resolve("+447911123456").id);
-		assertEquals("cote", routing.resolve("+33612345678").id);
+		assertEquals("staging", routing.resolve("+447911123456").id);
+		assertEquals("staging", routing.resolve("+33612345678").id);
 		assertEquals("hredd", routing.resolve(FairvoicePhoneNumbers.normalize("9876543210", "IN")).id);
 		assertEquals("hredd", routing.resolve(FairvoicePhoneNumbers.normalize("+919876543210", "FR")).id);
 		assertNull(routing.resolve("+12025550123"));

@@ -643,8 +643,8 @@ public class FairvoiceLoginCoordinatorTest {
 		String[][] routes = {
 			{ "+2250701234567", "cote", "Fairvoice SMS Cote" },
 			{ "+919876543210", "hredd", "Fairvoice SMS HREDD" },
-			{ "+447911123456", "cote", "Fairvoice SMS Cote" },
-			{ "+33612345678", "cote", "Fairvoice SMS Cote" }
+			{ "+447911123456", "staging", "Fairvoice SMS" },
+			{ "+33612345678", "staging", "Fairvoice SMS" }
 		};
 		for (String[] route : routes) {
 			RoutedSettingsStore settings = LoginRoutingTest.settings();
