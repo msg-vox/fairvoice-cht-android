@@ -137,7 +137,7 @@ public class FairvoiceLoginOverlayTest {
 	}
 
 	@Test
-	@Config(sdk = 23)
+	@Config(sdk = 24)
 	public void readyFormIsRevealedOnlyAfterRendering() {
 		assertFalse(overlay.isVisible());
 		present(FairvoiceLoginCoordinator.Presentation.PREPARING);
