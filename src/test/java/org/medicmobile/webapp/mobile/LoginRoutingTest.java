@@ -46,9 +46,10 @@ public class LoginRoutingTest {
 		assertNull(routing.manual.provider);
 	}
 
-	@Test public void dynamicRoutingUrlDefaultsToEmpty() {
+	@Test public void fairvoiceUsesConfiguredDynamicRoutingUrl() {
 		android.content.Context context = androidx.test.core.app.ApplicationProvider.getApplicationContext();
-		assertEquals("", context.getString(R.string.login_routing_url));
+		assertEquals("https://sms-idp.fairvoice.net/android/configuration.json",
+			context.getString(R.string.login_routing_url));
 	}
 
 	@Test public void jsonFixtureMatchesDeployedXml() throws Exception {
