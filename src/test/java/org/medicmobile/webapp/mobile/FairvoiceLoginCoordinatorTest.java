@@ -30,8 +30,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class FairvoiceLoginCoordinatorTest {
 	private static final String LOGIN = "https://cote.fairvoice.net/medic/login";
 	private static final String RAUTHY = "https://auth.fairvoice.net/auth/v1/oidc/authorize?state=secret";
-	private static final String PHONE = "https://sms-idp.fairvoice.net/sms-idp/authorize";
-	private static final String CODE = "https://sms-idp.fairvoice.net/sms-idp/login/start";
+	private static final String PHONE = "https://users-cote.fairvoice.net/sms-idp/authorize";
+	private static final String CODE = "https://users-cote.fairvoice.net/sms-idp/login/start";
 	private static final String RETURN = "https://cote.fairvoice.net/";
 
 	private FairvoiceLoginCoordinator coordinator;
@@ -81,7 +81,7 @@ public class FairvoiceLoginCoordinatorTest {
 	@Test
 	public void resetRemainsAvailableWhenUnrecognizedProviderPageFallsBack() {
 		navigate(LOGIN, "login");
-		String codeUrl = "https://sms-idp.fairvoice.net/sms-idp/login/code";
+		String codeUrl = "https://users-cote.fairvoice.net/sms-idp/login/code";
 		when(view.getUrl()).thenReturn(codeUrl);
 		coordinator.onNavigationStarted(codeUrl);
 		coordinator.onPageReady(view, codeUrl);

@@ -126,7 +126,7 @@ public class UrlHandlerTest {
 		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
 		verify(parentActivity).setNativeBridgeEnabled(false);
 
-		when(webResourceRequest.getUrl()).thenReturn(Uri.parse("https://sms-idp.fairvoice.net/login"));
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse("https://users-cote.fairvoice.net/login"));
 		assertFalse(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
 		verify(parentActivity, times(2)).setNativeBridgeEnabled(false);
 
