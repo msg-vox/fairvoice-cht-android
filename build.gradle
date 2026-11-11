@@ -120,6 +120,10 @@ java {
   }
 }
 android {
+  sourceSets {
+    androidTestFairvoiceDebug.assets.srcDir "src/test/resources"
+  }
+
   compileSdk 36
   packagingOptions {
     resources {

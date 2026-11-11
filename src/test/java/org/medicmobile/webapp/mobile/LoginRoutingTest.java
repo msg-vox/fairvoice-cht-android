@@ -1,29 +1,19 @@
 package org.medicmobile.webapp.mobile;
 
-import android.util.Xml;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.xmlpull.v1.XmlPullParser;
-import java.io.FileReader;
-import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.HashSet;
-import java.util.Set;
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
 public class LoginRoutingTest {
 	static LoginRouting configuration() throws Exception {
-		XmlPullParser parser = Xml.newPullParser();
-		try (FileReader reader = new FileReader("src/fairvoice/res/xml/login_routing.xml")) {
-			parser.setInput(reader);
-			return LoginRouting.parse(parser);
-		}
+		return LoginRouting.parseJson(jsonFixture().toString());
 	}
 
 	static RoutedSettingsStore settings() throws Exception {
@@ -52,38 +42,6 @@ public class LoginRoutingTest {
 			context.getString(R.string.login_routing_url));
 	}
 
-	@Test public void jsonFixtureMatchesDeployedXml() throws Exception {
-		JSONObject document = new JSONObject(new String(Files.readAllBytes(Paths.get("src/test/resources/fairvoice-login-routing-v1.json")), StandardCharsets.UTF_8));
-		LoginRouting routing = configuration();
-		assertEquals(1, document.getInt("schemaVersion"));
-		assertEquals(routing.manual.id, document.getString("manual"));
-		JSONArray backends = document.getJSONArray("backends");
-		assertEquals(4, backends.length());
-		Set<String> ids = new HashSet<>();
-		for (int i = 0; i < backends.length(); i++) {
-			JSONObject entry = backends.getJSONObject(i);
-			assertTrue(ids.add(entry.getString("id")));
-			LoginRouting.Backend backend = routing.backend(entry.getString("id"));
-			assertNotNull(backend);
-			assertEquals(backend.origin, entry.getString("origin"));
-			assertEquals(backend.loginPath, entry.getString("loginPath"));
-			assertEquals(backend.provider, entry.optString("provider", null));
-			assertEquals(backend.authOrigin, entry.optString("authOrigin", null));
-			assertEquals(backend.smsOrigin, entry.optString("smsOrigin", null));
-		}
-		JSONArray routes = document.getJSONArray("routes");
-		assertEquals(4, routes.length());
-		String[] numbers = { "+2250701234567", "+919876543210", "+447911123456", "+33612345678" };
-		Set<String> codes = new HashSet<>();
-		for (int i = 0; i < routes.length(); i++) {
-			JSONObject route = routes.getJSONObject(i);
-			String code = route.getString("callingCode");
-			assertTrue(codes.add(code));
-			assertTrue(numbers[i].startsWith("+" + code));
-			assertEquals(routing.resolve(numbers[i]).id, route.getString("backend"));
-		}
-	}
-
 	private static JSONObject jsonFixture() throws Exception {
 		return new JSONObject(new String(Files.readAllBytes(Paths.get("src/test/resources/fairvoice-login-routing-v1.json")), StandardCharsets.UTF_8));
 	}
@@ -93,12 +51,12 @@ public class LoginRoutingTest {
 			() -> LoginRouting.parseJson(document.toString()));
 	}
 
-	@Test public void jsonAndXmlProduceIdenticalSnapshots() throws Exception {
-		LoginRouting xml = configuration();
-		LoginRouting json = LoginRouting.parseJson(jsonFixture().toString());
-		assertEquals(xml.manual.id, json.manual.id);
+	@Test public void jsonRoundTripPreservesSnapshots() throws Exception {
+		LoginRouting original = configuration();
+		LoginRouting json = LoginRouting.parseJson(original.toJson());
+		assertEquals(original.manual.id, json.manual.id);
 		for (String id : new String[] { "manual", "cote", "hredd", "staging" }) {
-			LoginRouting.Backend expected = xml.backend(id);
+			LoginRouting.Backend expected = original.backend(id);
 			LoginRouting.Backend actual = json.backend(id);
 			assertEquals(expected.id, actual.id);
 			assertEquals(expected.origin, actual.origin);
@@ -110,11 +68,11 @@ public class LoginRoutingTest {
 		for (String number : new String[] { "+2250701234567", "+919876543210", "+447911123456", "+33612345678",
 			FairvoicePhoneNumbers.normalize("9876543210", "IN"),
 			FairvoicePhoneNumbers.normalize("+919876543210", "FR") }) {
-			assertEquals(xml.resolve(number).id, json.resolve(number).id);
+			assertEquals(original.resolve(number).id, json.resolve(number).id);
 		}
 		for (String number : new String[] { null, "", "+12025550123", "+91", "9876543210", "00447911123456",
 			"+44 7911 123456" }) {
-			assertNull(xml.resolve(number));
+			assertNull(original.resolve(number));
 			assertNull(json.resolve(number));
 		}
 		assertNull(json.backend("unknown"));
@@ -280,26 +238,4 @@ public class LoginRoutingTest {
 		assertNotNull(LoginRouting.parseJson(" \n" + valid + " \n"));
 	}
 
-	@Test public void emptyLegacyXmlStillDisablesRouting() throws Exception {
-		XmlPullParser parser = Xml.newPullParser();
-		parser.setInput(new StringReader("<login-routing/>"));
-		assertNull(LoginRouting.parse(parser));
-	}
-
-	@Test public void rejectsInvalidConfiguration() throws Exception {
-		String manual = "<backend id='manual' origin='https://manual.example' loginPath='/medic/login'/>";
-		for (String invalid : new String[] {
-			manual + "<route callingCode='44' backend='unknown'/>",
-			manual + "<route callingCode='44' backend='manual'/>",
-			manual + "<route callingCode='44' backend='manual'/><route callingCode='44' backend='manual'/>",
-			manual + manual,
-			manual.replace("https:", "http:"),
-			manual.replace("https://manual.example", "https://user@manual.example"),
-			manual.replace("https://manual.example", "https://manual.example/path")
-		}) {
-			XmlPullParser parser = Xml.newPullParser();
-			parser.setInput(new StringReader("<login-routing manual='manual'>" + invalid + "</login-routing>"));
-			assertThrows(IllegalArgumentException.class, () -> LoginRouting.parse(parser));
-		}
-	}
 }

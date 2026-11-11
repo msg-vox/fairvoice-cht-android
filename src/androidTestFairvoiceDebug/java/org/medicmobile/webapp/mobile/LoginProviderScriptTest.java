@@ -34,9 +34,17 @@ public class LoginProviderScriptTest {
 
 	@After public void cleanup() { scenario.close(); }
 
-	private FairvoiceLoginCoordinator coordinator(String backendId) {
+	private FairvoiceLoginCoordinator coordinator(String backendId) throws java.io.IOException {
 		Context context = ApplicationProvider.getApplicationContext();
-		LoginRouting routing = LoginRouting.load(context);
+		LoginRouting routing;
+		try (java.io.InputStream input = androidx.test.platform.app.InstrumentationRegistry
+			.getInstrumentation().getContext().getAssets().open("fairvoice-login-routing-v1.json");
+			java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+			byte[] buffer = new byte[4096];
+			int count;
+			while ((count = input.read(buffer)) != -1) { output.write(buffer, 0, count); }
+			routing = LoginRouting.parseJson(output.toString("UTF-8"));
+		}
 		RoutedSettingsStore settings = new RoutedSettingsStore(
 			context.getSharedPreferences("provider-script-test", Context.MODE_PRIVATE), routing);
 		settings.select(routing.backend(backendId), true);
