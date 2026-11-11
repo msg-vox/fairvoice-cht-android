@@ -86,9 +86,14 @@ public class LoginRoutingReadiness extends Fragment {
 		LinearLayout layout = new LinearLayout(activity);
 		layout.setOrientation(LinearLayout.VERTICAL);
 		layout.setGravity(android.view.Gravity.CENTER);
+		int padding = Math.round(24 * activity.getResources().getDisplayMetrics().density);
+		layout.setPadding(padding, padding, padding, padding);
 		TextView message = new TextView(activity);
+		message.setTextAppearance(activity, android.R.style.TextAppearance_Medium);
+		message.setGravity(android.view.Gravity.CENTER);
 		message.setText(failed ? R.string.login_routing_unavailable : R.string.login_routing_loading);
-		layout.addView(message);
+		layout.addView(message, new LinearLayout.LayoutParams(
+			LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 		if (failed) {
 			Button retry = new Button(activity);
 			retry.setText(R.string.login_routing_retry);
