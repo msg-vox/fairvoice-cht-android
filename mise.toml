@@ -5,3 +5,7 @@ node = "latest"
 ripgrep = "latest"
 android-sdk = "23.0"
 yq = "4.53.6"
+[tasks.installsdk]
+description = "install android platform sdk"
+run = "android sdk install platforms/android-36"
+
