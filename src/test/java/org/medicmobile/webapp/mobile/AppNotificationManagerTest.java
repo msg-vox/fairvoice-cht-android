@@ -35,7 +35,10 @@ public class AppNotificationManagerTest {
 		Context context = RuntimeEnvironment.getApplication().getApplicationContext();
 		NotificationManager testNotificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
 		shadowNotificationManager = Shadows.shadowOf(testNotificationManager);
-		appNotificationManager = spy(new AppNotificationManager(context));
+		android.content.SharedPreferences preferences = context.getSharedPreferences("notification-test", Context.MODE_PRIVATE);
+		preferences.edit().clear().commit();
+		appNotificationManager = spy(new AppNotificationManager(context,
+			new BrandedSettingsStore(preferences, "https://notifications.example")));
 		startOfDay = appNotificationManager.getStartOfDay();
 		appDataStore = AppDataStore.getInstance(context);
 		useBlockingDataStoreGet();
@@ -187,6 +190,19 @@ public class AppNotificationManagerTest {
 				""".formatted(taskReadyAtDate, taskEndDate, taskDueDate);
 		appNotificationManager.showNotificationsFromJsArray(jsTaskDueYesterday);
 		assertEquals(0, shadowNotificationManager.getAllNotifications().size());
+	}
+
+	@Test
+	public void unavailableRoutingSuppressesNotificationsAndTimestampUpdates() throws JSONException {
+		Context context = RuntimeEnvironment.getApplication();
+		android.content.SharedPreferences preferences = context.getSharedPreferences("unavailable-notifications", Context.MODE_PRIVATE);
+		AppNotificationManager manager = new AppNotificationManager(context, new UnavailableRoutingSettingsStore(preferences));
+		appDataStore.saveLongBlocking(AppNotificationManager.LATEST_NOTIFICATION_TIMESTAMP_KEY, 123L);
+		appDataStore.saveLongBlocking(AppNotificationManager.TASK_NOTIFICATION_DAY_KEY, 456L);
+		manager.showNotificationsFromJsArray("[" + getJSTaskNotificationString(startOfDay, startOfDay, startOfDay) + "]");
+		assertEquals(0, shadowNotificationManager.getAllNotifications().size());
+		assertEquals(123L, appDataStore.getLongBlocking(AppNotificationManager.LATEST_NOTIFICATION_TIMESTAMP_KEY, 0L));
+		assertEquals(456L, appDataStore.getLongBlocking(AppNotificationManager.TASK_NOTIFICATION_DAY_KEY, 0L));
 	}
 
 	@Test
