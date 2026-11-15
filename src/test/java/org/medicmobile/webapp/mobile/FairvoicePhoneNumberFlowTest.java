@@ -68,7 +68,6 @@ public class FairvoicePhoneNumberFlowTest {
 		verify(view, never()).loadUrl(anyString());
 		number.setText("+2250701234567");
 		send();
-		if (coordinator.getState() == FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE) { send(); }
 		verify(view).loadUrl("https://cote.fairvoice.net/medic/login");
 	}
 
@@ -77,9 +76,8 @@ public class FairvoicePhoneNumberFlowTest {
 		assertEquals("+33612345678", number.getText().toString());
 		verify(view, never()).loadUrl(anyString());
 		number.setText("+919876543210");
-		send();
-		assertNotNull(number.getError()); // Step 3 removes this country-correction confirmation.
-		verify(view, never()).loadUrl(anyString());
+		assertEquals(FairvoiceCountryPicker.label("IN", java.util.Locale.getDefault()),
+			((android.widget.Button) activity.findViewById(R.id.fairvoicePhoneCountry)).getText().toString());
 		send();
 		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
 	}
@@ -102,7 +100,6 @@ public class FairvoicePhoneNumberFlowTest {
 		flow.onHintResult(Activity.RESULT_CANCELED, null);
 		assertEquals("+2250701234567", number.getText().toString());
 		send();
-		if (coordinator.getState() == FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE) { send(); }
 		verify(view).loadUrl("https://cote.fairvoice.net/medic/login");
 	}
 
@@ -114,7 +111,6 @@ public class FairvoicePhoneNumberFlowTest {
 		assertTrue(activity.findViewById(R.id.fairvoiceLoginAutomatic).isEnabled());
 		number.setText("+919876543210");
 		send();
-		if (coordinator.getState() == FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE) { send(); }
 		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
 	}
 
@@ -147,7 +143,64 @@ public class FairvoicePhoneNumberFlowTest {
 		assertTrue(activity.findViewById(R.id.fairvoiceLoginAutomatic).isEnabled());
 		verify(view, never()).loadUrl(anyString());
 		send();
-		if (coordinator.getState() == FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE) { send(); }
 		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
 	}
+	@Test public void repeatedSendTapsNavigateOnlyOnce() {
+		number.setText("+2250701234567");
+		send();
+		send();
+		send();
+		verify(view, times(1)).loadUrl("https://cote.fairvoice.net/medic/login");
+	}
+
+	@Test public void nationalNumberUsesTheChosenCountry() throws Exception {
+		hint("+919876543210");
+		number.setText("9876543210");
+		send();
+		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
+	}
+
+	@Test public void countryPickerChangeAppliesToNationalNumber() {
+		activity.findViewById(R.id.fairvoicePhoneCountry).performClick();
+		android.app.AlertDialog picker = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+		android.widget.ListView list = findList(picker.getWindow().getDecorView());
+		String label = FairvoiceCountryPicker.label("FR", java.util.Locale.getDefault());
+		for (int index = 0; index < list.getCount(); index++) {
+			if (label.equals(list.getItemAtPosition(index).toString())) {
+				list.performItemClick(null, index, index);
+				break;
+			}
+		}
+		assertFalse(picker.isShowing());
+		number.setText("06 12 34 56 78");
+		send();
+		verify(view).loadUrl("https://cht-staging.fairvoice.net/medic/login");
+	}
+
+	private android.widget.ListView findList(android.view.View parent) {
+		if (parent instanceof android.widget.ListView) { return (android.widget.ListView) parent; }
+		if (parent instanceof android.view.ViewGroup) {
+			android.view.ViewGroup group = (android.view.ViewGroup) parent;
+			for (int index = 0; index < group.getChildCount(); index++) {
+				android.widget.ListView found = findList(group.getChildAt(index));
+				if (found != null) { return found; }
+			}
+		}
+		return null;
+	}
+
+	@Test public void incompleteInternationalNumberDoesNotChangeCountry() throws Exception {
+		hint("+33612345678");
+		number.setText("+91");
+		assertEquals(FairvoiceCountryPicker.label("FR", java.util.Locale.getDefault()),
+			((android.widget.Button) activity.findViewById(R.id.fairvoicePhoneCountry)).getText().toString());
+		send();
+		assertNotNull(number.getError());
+		verify(view, never()).loadUrl(anyString());
+		number.setText("+919876543210");
+		assertNull(number.getError());
+		send();
+		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
+	}
+
 }

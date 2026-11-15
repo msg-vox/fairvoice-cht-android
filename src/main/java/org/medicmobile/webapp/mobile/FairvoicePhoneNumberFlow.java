@@ -3,6 +3,8 @@ package org.medicmobile.webapp.mobile;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.IntentSender;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.Button;
@@ -51,6 +53,17 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 			selectedRegion = region;
 			countryButton.setText(countryLabel(region));
 		}));
+		input.addTextChangedListener(new TextWatcher() {
+			@Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+			@Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+				input.setError(null);
+				String normalized = text.toString().trim().startsWith("+")
+					? FairvoicePhoneNumbers.normalize(text.toString(), null) : null;
+				String region = FairvoicePhoneNumbers.regionOfInternationalNumber(normalized);
+				if (region != null) { updateCountry(region); }
+			}
+			@Override public void afterTextChanged(Editable text) { }
+		});
 		send.setEnabled(false);
 		send.setOnClickListener(ignored -> submit());
 		activity.findViewById(R.id.fairvoicePhoneSuggestion).setOnClickListener(ignored -> requestHint());
@@ -141,16 +154,15 @@ final class FairvoicePhoneNumberFlow implements FairvoiceLoginCoordinator.PhoneF
 			return;
 		}
 		String actualRegion = FairvoicePhoneNumbers.regionOfInternationalNumber(number);
-		if (actualRegion != null && !actualRegion.equals(selectedRegion)) {
-			selectedRegion = actualRegion;
-			countryButton.setText(countryLabel(actualRegion));
-			input.setText(number);
-			input.setError(activity.getString(R.string.fairvoice_phone_country_changed));
-			return;
-		}
+		if (actualRegion != null) { updateCountry(actualRegion); }
 		if (!coordinator.confirmNumber(view, number)) {
 			input.setError(activity.getString(R.string.fairvoice_phone_unsupported));
 		}
+	}
+
+	private void updateCountry(String region) {
+		selectedRegion = region;
+		countryButton.setText(countryLabel(region));
 	}
 
 	private String countryLabel(String region) {
