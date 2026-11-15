@@ -72,7 +72,7 @@ public class UrlHandler extends WebViewClient {
 		if (keepFairvoiceOidcInWebView && isFairvoiceOidcUrl(uri)) {
 			parentActivity.setNativeBridgeEnabled(false);
 			fairvoiceOidcInProgress = true;
-			if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.isAutomaticLogin()
+			if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.requiresFreshProviderLogin()
 				&& "/auth/v1/oidc/authorize".equals(uri.getPath())
 				&& !"login".equals(uri.getQueryParameter("prompt"))) {
 				// Android getQueryParameters treats form-encoded + spaces as literal plus signs.
@@ -189,7 +189,7 @@ public class UrlHandler extends WebViewClient {
 
 	@Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
 		if (request.isForMainFrame() && fairvoiceLoginCoordinator != null) {
-			fairvoiceLoginCoordinator.onLoadFailed(request.getUrl().toString());
+			fairvoiceLoginCoordinator.onHttpError(request.getUrl().toString(), response.getStatusCode());
 		}
 		super.onReceivedHttpError(view, request, response);
 	}

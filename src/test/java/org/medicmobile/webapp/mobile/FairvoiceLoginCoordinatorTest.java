@@ -220,7 +220,7 @@ public class FairvoiceLoginCoordinatorTest {
 		when(view.getUrl()).thenReturn(codeUrl);
 		coordinator.onNavigationStarted(codeUrl);
 		coordinator.onPageReady(view, codeUrl);
-		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.Mode.PROVIDER, coordinator.getMode());
 		assertTrue(coordinator.isResetAvailable());
 		coordinator.onNavigationStarted("https://example.org/login/verify");
 		assertFalse(coordinator.isResetAvailable());
@@ -443,7 +443,7 @@ public class FairvoiceLoginCoordinatorTest {
 		ValueCallback<String> late = callbacks.get(0);
 		navigate("https://evil.example/medic/login", null);
 		late.onReceiveValue("\"login\"");
-		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.State.NAVIGATION_ERROR, coordinator.getState());
 		assertTrue(coordinator.getAttemptId() > 0);
 		navigate("http://cote.fairvoice.net/medic/login", null);
 		assertTrue(callbacks.size() == 1);
@@ -557,9 +557,19 @@ public class FairvoiceLoginCoordinatorTest {
 		navigate(LOGIN, "login");
 		navigate(RAUTHY, "rauthy");
 		navigate(PHONE, "phone");
-		navigate(CODE, "error");
-		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
-		navigate("https://playstore.fairvoice.net/", "complete");
+		navigate(CODE, "code");
+		String verifyUrl = CODE.replace("login/start", "login/verify");
+		when(view.getUrl()).thenReturn(verifyUrl);
+		coordinator.onNavigationStarted(verifyUrl);
+		coordinator.onHttpError(verifyUrl, 401);
+		assertFalse(coordinator.getState() == FairvoiceLoginCoordinator.State.NAVIGATION_ERROR);
+		coordinator.onPageReady(view, verifyUrl);
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"error\"");
+		assertTrue(coordinator.requiresFreshProviderLogin());
+		assertEquals(FairvoiceLoginCoordinator.Mode.PROVIDER, coordinator.getMode());
+		assertEquals("cote", coordinator.settings().selected().id);
+		verify(view, times(0)).loadUrl("https://playstore.fairvoice.net/medic/login");
+		navigate(RETURN, "complete");
 		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
 	}
 
@@ -618,10 +628,10 @@ public class FairvoiceLoginCoordinatorTest {
 	public void missingActionElementFallsBackWithoutSubmittingAgain() {
 		navigate(LOGIN, "login");
 		callbacks.get(1).onReceiveValue("\"missing\"");
-		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.Mode.PROVIDER, coordinator.getMode());
 		coordinator.onPageReady(view, LOGIN);
 		assertEquals(2, scripts.size());
-		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
+		verify(view, times(0)).loadUrl("https://playstore.fairvoice.net/medic/login");
 	}
 
 	@Test
@@ -747,8 +757,9 @@ public class FairvoiceLoginCoordinatorTest {
 		navigate(LOGIN, "login");
 		navigate(RAUTHY, "rauthy");
 		navigate(RETURN, "complete");
-		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
-		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
+		assertEquals(FairvoiceLoginCoordinator.State.NAVIGATION_ERROR, coordinator.getState());
+		verify(view, times(0)).loadUrl("https://playstore.fairvoice.net/medic/login");
+		assertTrue(coordinator.settings().isLoginPending());
 	}
 
 	@Test
@@ -757,7 +768,7 @@ public class FairvoiceLoginCoordinatorTest {
 		coordinator.onLoadFailed("https://example.org/old-page");
 		assertEquals(FairvoiceLoginCoordinator.State.CHT_LOGIN, coordinator.getState());
 		coordinator.onLoadFailed(LOGIN);
-		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.State.NAVIGATION_ERROR, coordinator.getState());
 	}
 
 	@Test
@@ -795,7 +806,7 @@ public class FairvoiceLoginCoordinatorTest {
 			return null;
 		}).when(view).evaluateJavascript(anyString(), any());
 		navigate(LOGIN, null);
-		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.Mode.PROVIDER, coordinator.getMode());
 		assertEquals(FairvoiceLoginCoordinator.Presentation.FALLBACK, events.get(events.size() - 1));
 	}
 
@@ -879,7 +890,93 @@ public class FairvoiceLoginCoordinatorTest {
 		org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(20));
 		navigate(RAUTHY, "rauthy");
 		org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(10));
-		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
+		assertEquals(FairvoiceLoginCoordinator.Mode.PROVIDER, coordinator.getMode());
+		verify(view, times(0)).loadUrl("https://playstore.fairvoice.net/medic/login");
+	}
+
+	@Test public void unavailableSmsStartStillRequestsCodeOnTheSelectedProvider() {
+		FairvoiceSmsRetriever retriever = mock(FairvoiceSmsRetriever.class);
+		doAnswer(invocation -> {
+			coordinator.onSmsUnavailable(invocation.getArgument(0), invocation.getArgument(1));
+			return null;
+		}).when(retriever).start(anyLong(), any());
+		coordinator.setSmsRetriever(retriever);
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		assertTrue(scripts.get(scripts.size() - 1).contains("input.value="));
+		navigate(CODE, "code");
+		assertEquals(FairvoiceLoginCoordinator.State.AWAITING_SMS, coordinator.getState());
+		assertEquals("cote", coordinator.settings().selected().id);
+		navigate(RETURN, "complete");
+		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+		verify(view, times(0)).loadUrl("https://playstore.fairvoice.net/medic/login");
+	}
+
+	@Test public void smsTimeoutKeepsCodeFormAndManualCodeCanComplete() {
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		navigate(CODE, "code");
+		long attempt = coordinator.getAttemptId();
+		coordinator.onSmsListening(attempt);
+		org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(5));
+		assertEquals(attempt, coordinator.getAttemptId());
+		assertEquals(FairvoiceLoginCoordinator.State.AWAITING_SMS, coordinator.getState());
+		assertEquals("cote", coordinator.settings().selected().id);
+		navigate(RETURN, "complete");
+		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
+		assertFalse(coordinator.settings().isLoginPending());
+		verify(view, times(0)).loadUrl("https://playstore.fairvoice.net/medic/login");
+	}
+
+	@Test public void navigationErrorRetiresCallbacksAndRetryRequiresAnotherSubmission() {
+		List<FairvoiceLoginCoordinator.Presentation> events = new ArrayList<>();
+		coordinator.setPresentationListener((presentation, navigation, attempt) -> events.add(presentation));
+		navigate(LOGIN, "login");
+		ValueCallback<String> late = callbacks.get(callbacks.size() - 1);
+		long attempt = coordinator.getAttemptId();
+		coordinator.onLoadFailed(LOGIN);
+		assertEquals(FairvoiceLoginCoordinator.Presentation.ERROR, events.get(events.size() - 1));
+		assertTrue(coordinator.getAttemptId() > attempt);
+		late.onReceiveValue("\"missing\"");
+		coordinator.onSmsUnavailable(attempt, () -> { throw new AssertionError("late SMS callback"); });
+		coordinator.onNavigationStarted(RETURN);
+		assertEquals(FairvoiceLoginCoordinator.State.NAVIGATION_ERROR, coordinator.getState());
+		clearInvocations(view);
+		coordinator.retryLogin();
+		assertEquals(FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE, coordinator.getState());
+		verify(view, times(0)).loadUrl(anyString());
+		assertTrue(coordinator.confirmNumber(view, "+919876543210"));
+		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
+	}
+
+	@Test public void missingPhoneActionCannotApproveRetainedProviderSessionAfterRecovery() {
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"missing\"");
+		assertEquals(FairvoiceLoginCoordinator.Mode.PROVIDER, coordinator.getMode());
+		navigate(RETURN, "complete");
+		assertEquals(FairvoiceLoginCoordinator.State.NAVIGATION_ERROR, coordinator.getState());
+		assertTrue(coordinator.settings().isLoginPending());
+	}
+
+	@Test public void providerRecoveryRejectsLateAutomaticCode() {
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		navigate(CODE, "code");
+		long attempt = coordinator.getAttemptId();
+		long navigation = coordinator.getNavigationId();
+		coordinator.onPageReady(view, CODE);
+		callbacks.get(callbacks.size() - 1).onReceiveValue("\"error\"");
+		int before = scripts.size();
+		coordinator.onCodeAvailable(navigation, attempt);
+		assertFalse(coordinator.submitCode(view, "123456"));
+		assertEquals(before, scripts.size());
+		navigate(RETURN, "complete");
+		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
 	}
 
 }

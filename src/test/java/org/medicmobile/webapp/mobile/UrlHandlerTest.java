@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doNothing;
@@ -178,7 +179,7 @@ public class UrlHandlerTest {
 		when(webResourceRequest.getUrl()).thenReturn(Uri.parse(url));
 		when(webResourceRequest.isForMainFrame()).thenReturn(true);
 		handler.onReceivedHttpError(webView, webResourceRequest, mock(WebResourceResponse.class));
-		verify(coordinator).onLoadFailed(url);
+		verify(coordinator).onHttpError(url, 0);
 	}
 
 	@Test
@@ -204,6 +205,7 @@ public class UrlHandlerTest {
 		handler.onReceivedHttpError(webView, webResourceRequest, mock(WebResourceResponse.class));
 		handler.onReceivedError(webView, webResourceRequest, mock(WebResourceError.class));
 		verify(coordinator, never()).onLoadFailed(any());
+		verify(coordinator, never()).onHttpError(any(), anyInt());
 		verify(parentActivity, never()).evaluateJavascript(any(), anyBoolean());
 	}
 

@@ -62,6 +62,11 @@
     android:gravity="center"
     android:orientation="vertical"
     android:visibility="gone">
+    <LinearLayout
+      android:id="@id/fairvoiceLoginPhoneForm"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical">
     <Button
       android:id="@id/fairvoicePhoneCountry"
       android:layout_width="match_parent"
@@ -95,6 +100,7 @@
       android:textSize="20sp"
       android:text="@string/fairvoice_phone_send"
       android:textAllCaps="false" />
+    </LinearLayout>
     <Button
       android:id="@+id/fairvoiceLoginChoiceManual"
       style="?android:attr/borderlessButtonStyle"

@@ -258,7 +258,7 @@ public class EmbeddedBrowserActivity extends Activity {
 			return;
 		}
 		if (fairvoiceLoginOverlay != null && fairvoiceLoginOverlay.isVisible()) {
-			fairvoiceLoginOverlay.continueManually();
+			finish();
 			return;
 		}
 		container.evaluateJavascript(

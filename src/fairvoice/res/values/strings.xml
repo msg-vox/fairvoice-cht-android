@@ -10,4 +10,6 @@
   <string name="fairvoice_login_choice">Enter your mobile number</string>
   <string name="fairvoice_phone_help">Choose your country and enter your mobile number to receive a login code.</string>
   <string name="fairvoice_phone_unsupported">Code login is unavailable for this country. Edit your number or use manual login.</string>
+  <string name="fairvoice_login_unavailable">Unable to continue sign-in. Check your connection and try again, or use manual login.</string>
+  <string name="login_routing_retry">Try again</string>
 </resources>

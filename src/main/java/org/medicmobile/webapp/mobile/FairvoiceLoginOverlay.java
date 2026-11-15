@@ -50,6 +50,7 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 				show(presentation == FairvoiceLoginCoordinator.Presentation.ROUTING_ERROR
 					? R.string.login_routing_unavailable : R.string.login_routing_loading);
 				activity.findViewById(R.id.fairvoiceLoginChoices).setVisibility(View.VISIBLE);
+				setPhoneFormVisible(true);
 				activity.findViewById(R.id.fairvoiceLoginAutomatic).setEnabled(false);
 				activity.findViewById(R.id.fairvoiceLoginChoiceManual).setEnabled(false);
 				View retry = activity.findViewById(R.id.fairvoiceLoginManual);
@@ -58,11 +59,19 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 				retry.setOnClickListener(ignored -> coordinator.retryPreparation());
 				break;
 			case ERROR:
-				hide();
+				show(R.string.fairvoice_login_unavailable);
+				activity.findViewById(R.id.fairvoiceLoginProgress).setVisibility(View.GONE);
+				activity.findViewById(R.id.fairvoiceLoginChoices).setVisibility(View.VISIBLE);
+				setPhoneFormVisible(false);
+				activity.findViewById(R.id.fairvoiceLoginChoiceManual).setEnabled(true);
+				TextView retryLogin = activity.findViewById(R.id.fairvoiceLoginManual);
+				retryLogin.setText(R.string.login_routing_retry);
+				retryLogin.setOnClickListener(ignored -> coordinator.retryLogin());
 				break;
 			case NUMBER_ENTRY:
 			case CHOICE:
 				show(R.string.fairvoice_login_choice);
+				setPhoneFormVisible(true);
 				activity.findViewById(R.id.fairvoiceLoginAutomatic).setEnabled(true);
 				activity.findViewById(R.id.fairvoiceLoginChoiceManual).setEnabled(true);
 				activity.findViewById(R.id.fairvoiceLoginProgress).setVisibility(View.GONE);
@@ -89,6 +98,12 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 				hide();
 				break;
 		}
+	}
+
+	private void setPhoneFormVisible(boolean visible) {
+		View form = activity.findViewById(R.id.fairvoiceLoginPhoneForm);
+		if (form == null) { form = activity.findViewById(R.id.fairvoiceLoginAutomatic); }
+		form.setVisibility(visible ? View.VISIBLE : View.GONE);
 	}
 
 	private void show(int message) {

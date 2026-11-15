@@ -20,7 +20,7 @@ final class FairvoiceLoginCoordinator {
 		void onPhoneFormLeft();
 	}
 	enum State { PRE_AUTH_PHONE, IDLE, CHT_LOGIN, RAUTHY_SELECTION, PHONE_ENTRY, AWAITING_SMS,
-		CODE_ENTRY, COMPLETE, MANUAL_FALLBACK }
+		CODE_ENTRY, COMPLETE, NAVIGATION_ERROR, MANUAL_FALLBACK }
 
 	/** UI intent is separate from authentication state: forms can be submitting. */
 	enum Presentation { ROUTING_LOADING, ROUTING_ERROR, ERROR, NUMBER_ENTRY, CHOICE, HIDDEN, PREPARING, REQUESTING_CODE, PHONE_READY, CODE_READY, SIGNING_IN, COMPLETE, FALLBACK }
@@ -120,7 +120,7 @@ final class FairvoiceLoginCoordinator {
 
 	boolean isPreparationBlocked() { return preparing || preparationFailed; }
 
-	boolean isAutomaticLogin() { return mode == Mode.PHONE; }
+	boolean requiresFreshProviderLogin() { return confirmedNumber != null && state != State.COMPLETE; }
 
 	boolean isPreAuthCurrent(long navigation, long attempt) {
 		return !destroyed && state == State.PRE_AUTH_PHONE && navigationId == navigation && attemptId == attempt;
@@ -151,6 +151,7 @@ final class FairvoiceLoginCoordinator {
 
 	private State state = State.IDLE;
 	private long navigationId;
+	private long readyNavigationId = -1;
 	private long attemptId;
 	private long lastLoginNavigationId = -1;
 	private long phoneFormNavigationId = -1;
@@ -183,8 +184,12 @@ final class FairvoiceLoginCoordinator {
 	void onSmsUnavailable(long attempt, FairvoiceSmsRetriever.StartCallback ready) {
 		if (destroyed || attempt != attemptId) { return; }
 		stopSmsTimeout();
+		if (mode != Mode.PHONE || state == State.COMPLETE) { return; }
+		if (smsRetriever != null) { smsRetriever.stop(); }
 		if (ready != null) { ready.onReady(); }
-		else { chooseManualLogin(); }
+		else if (codeFormView != null && (state == State.AWAITING_SMS || state == State.CODE_ENTRY)) {
+			present(Presentation.CODE_READY);
+		}
 	}
 
 	private void stopSmsTimeout() {
@@ -206,7 +211,7 @@ final class FairvoiceLoginCoordinator {
 			handler.removeCallbacks(progressTimeout);
 			progressTimeout = null;
 		} else if (progress && progressTimeout == null) {
-			progressTimeout = () -> { progressTimeout = null; chooseManualLogin(); };
+			progressTimeout = () -> { progressTimeout = null; fallback(); };
 			handler.postDelayed(progressTimeout, 30_000);
 		}
 		presentation = next;
@@ -216,12 +221,28 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	private void fallback() {
+		if (readyNavigationId == navigationId
+			&& (isLoginProvider(currentUrl) || pageFor(currentUrl) == Page.CHT_LOGIN)) {
+			// Keep the selected origin and its usable form; only automatic assistance ends.
+			attemptId++;
+			mode = Mode.PROVIDER;
+			stopSmsTimeout();
+			if (smsRetriever != null) { smsRetriever.stop(); }
+			present(Presentation.FALLBACK);
+		} else { navigationError(); }
+	}
+
+	private void navigationError() {
+		cancel();
+		if (activeView != null) { activeView.stopLoading(); }
+		state = State.NAVIGATION_ERROR;
 		present(Presentation.ERROR);
-		if (activeView != null) { chooseManualLogin(); return; }
-		mode = Mode.PROVIDER;
-		state = State.MANUAL_FALLBACK;
-		if (smsRetriever != null) { smsRetriever.stop(); }
-		present(Presentation.FALLBACK);
+	}
+
+	void retryLogin() {
+		if (destroyed || state != State.NAVIGATION_ERROR || activeView == null) { return; }
+		attemptPrepared = false;
+		prepareLogin(activeView);
 	}
 
 	boolean isResetAvailable() { return resetAvailable; }
@@ -231,12 +252,13 @@ final class FairvoiceLoginCoordinator {
 	long getAttemptId() { return attemptId; }
 
 	void onNavigationStarted(String url) {
-		if (destroyed || preparing || preparationFailed || state == State.PRE_AUTH_PHONE || (mode == Mode.PROVIDER && "about:blank".equals(url))) { return; }
+		if (destroyed || preparing || preparationFailed || state == State.NAVIGATION_ERROR || state == State.PRE_AUTH_PHONE || (mode == Mode.PROVIDER && "about:blank".equals(url))) { return; }
 		if (smsRetriever != null && (!isSmsPath(url, "authorize", "login/start")
 			&& !isSmsPath(url, "login/verify", "login/verify")
 			|| ((state == State.AWAITING_SMS || state == State.CODE_ENTRY)
 				&& isSmsPath(url, "authorize", "authorize")))) {
 			smsRetriever.stop();
+			stopSmsTimeout();
 		}
 		if (phoneFormListener != null) { phoneFormListener.onPhoneFormLeft(); }
 		navigationId++;
@@ -257,7 +279,9 @@ final class FairvoiceLoginCoordinator {
 			}
 			if (state == State.COMPLETE) { state = State.IDLE; }
 			loginView = null;
-			if (mode == Mode.PROVIDER) {
+			if (mode == Mode.PROVIDER && state != State.IDLE && state != State.COMPLETE) {
+				present(Presentation.FALLBACK);
+			} else if (mode == Mode.PROVIDER) {
 				if (activeView != null) { showPhoneEntry(); }
 				else { present(Presentation.NUMBER_ENTRY); }
 			} else if (mode == Mode.PHONE) {
@@ -265,7 +289,10 @@ final class FairvoiceLoginCoordinator {
 			} else {
 				present(Presentation.FALLBACK);
 			}
-		} else if (mode == Mode.MANUAL || state == State.MANUAL_FALLBACK) {
+		} else if (page == Page.CHT_RETURN && state != State.IDLE && state != State.COMPLETE) {
+			present(Presentation.SIGNING_IN);
+		} else if (mode == Mode.MANUAL || (mode == Mode.PROVIDER && state != State.IDLE)
+			|| state == State.MANUAL_FALLBACK) {
 			present(Presentation.FALLBACK);
 		} else if (state != State.IDLE && state != State.COMPLETE && state != State.MANUAL_FALLBACK) {
 			present(state == State.AWAITING_SMS || state == State.CODE_ENTRY
@@ -281,12 +308,14 @@ final class FairvoiceLoginCoordinator {
 			view.post(() -> onPageReady(view, url));
 			return;
 		}
-		if (destroyed || preparing || preparationFailed || state == State.PRE_AUTH_PHONE || currentUrl == null || (!currentUrl.equals(url)
+		if (destroyed || preparing || preparationFailed || state == State.NAVIGATION_ERROR || state == State.PRE_AUTH_PHONE || currentUrl == null || (!currentUrl.equals(url)
 			&& !isSameReturnDocument(currentUrl, url))) { return; }
 		activeView = view;
+		readyNavigationId = navigationId;
 		if (clearHistory) { view.clearHistory(); clearHistory = false; }
 		Page page = pageFor(url);
-		if (mode == Mode.MANUAL && page != Page.CHT_RETURN) { return; }
+		if ((mode == Mode.MANUAL || (mode == Mode.PROVIDER && state != State.IDLE))
+			&& page != Page.CHT_RETURN) { return; }
 		if (page == Page.CHT_LOGIN && mode == Mode.PROVIDER) {
 			loginView = view;
 			showPhoneEntry();
@@ -398,14 +427,14 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	boolean isPhoneFormCurrent(WebView view, long navigation, long attempt) {
-		return phoneFormNavigationId == navigationId && state == State.PHONE_ENTRY
+		return mode == Mode.PHONE && phoneFormNavigationId == navigationId && state == State.PHONE_ENTRY
 			&& isCurrent(view, currentUrl, navigation, attempt)
 			&& isSmsPath(currentUrl, "authorize", "login/start");
 	}
 
 	/** Called only after a code has been received for this attempt. */
 	boolean submitCode(WebView view, String code) {
-		if (Looper.myLooper() != Looper.getMainLooper() || code == null
+		if (mode != Mode.PHONE || Looper.myLooper() != Looper.getMainLooper() || code == null
 			|| codeFormNavigationId != navigationId
 			|| !isCurrent(view, currentUrl, navigationId, attemptId)
 			|| !isSmsPath(currentUrl, "login/start", "login/verify")
@@ -432,6 +461,7 @@ final class FairvoiceLoginCoordinator {
 			view.evaluateJavascript(script, result -> {
 				if (!isCurrent(view, url, navigation, attempt) || state != expected) { return; }
 				if (!success.equals(decode(result))) {
+					if ("phone".equals(action)) { phoneSubmitted = false; }
 					fallback();
 					log(this, "Fairvoice login: %s action unavailable", action);
 				}
@@ -452,6 +482,7 @@ final class FairvoiceLoginCoordinator {
 
 	/** Angular's hash routing changes the return URL without replacing its document. */
 	private boolean isProbeCurrent(WebView view, String url, Page page, long navigation, long attempt) {
+		if (mode != Mode.PHONE && page != Page.CHT_RETURN) { return false; }
 		if (page != Page.CHT_RETURN) { return isCurrent(view, url, navigation, attempt); }
 		return !destroyed && navigationId == navigation && attemptId == attempt
 			&& isSameReturnDocument(url, currentUrl) && isSameReturnDocument(url, view.getUrl());
@@ -512,7 +543,10 @@ final class FairvoiceLoginCoordinator {
 		}
 		if (page == Page.CHT_RETURN && "complete".equals(match)) {
 			// A retained provider session must not silently authenticate a different phone/account.
-			if (mode == Mode.PHONE && !phoneSubmitted) { fallback(); return true; }
+			if (backend.provider != null && confirmedNumber != null && !phoneSubmitted) {
+				navigationError();
+				return true;
+			}
 			settings.markAuthenticated();
 			attemptPrepared = false;
 			state = State.COMPLETE;
@@ -536,7 +570,8 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	void onCodeAvailable(long navigation, long attempt) {
-		if (!destroyed && state == State.AWAITING_SMS && navigationId == navigation && attemptId == attempt
+		if (!destroyed && mode == Mode.PHONE && attempt == attemptId) { stopSmsTimeout(); }
+		if (!destroyed && mode == Mode.PHONE && state == State.AWAITING_SMS && navigationId == navigation && attemptId == attempt
 			&& codeFormNavigationId == navigation && codeFormView != null) {
 			state = State.CODE_ENTRY;
 			String code = smsRetriever == null ? null : smsRetriever.takeCode(attempt);
@@ -547,9 +582,16 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	/** Only failures for the current document may release its login overlay. */
+	void onHttpError(String url, int status) {
+		// Verification errors can return a client-error status with an editable code form.
+		if (status >= 400 && status < 500 && isSmsPath(url, "login/verify", "login/verify")) { return; }
+		onLoadFailed(url);
+	}
+
 	void onLoadFailed(String url) {
-		if (!destroyed && url != null && url.equals(currentUrl)) {
-			if (mode == Mode.MANUAL) { cancel(); } else { chooseManualLogin(); }
+		if (!destroyed && state != State.IDLE && state != State.COMPLETE
+			&& url != null && url.equals(currentUrl)) {
+			navigationError();
 		}
 	}
 

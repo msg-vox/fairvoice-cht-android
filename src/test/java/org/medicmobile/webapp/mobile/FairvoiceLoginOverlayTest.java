@@ -194,4 +194,15 @@ public class FairvoiceLoginOverlayTest {
 		verify(coordinator, times(0)).chooseManualLogin();
 	}
 
+	@Test public void navigationErrorStaysVisibleAndOffersRetryAndExplicitManualLogin() {
+		present(FairvoiceLoginCoordinator.Presentation.ERROR);
+		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5));
+		assertTrue(overlay.isVisible());
+		verify(coordinator, times(0)).chooseManualLogin();
+		activity.findViewById(R.id.fairvoiceLoginManual).performClick();
+		verify(coordinator).retryLogin();
+		activity.findViewById(R.id.fairvoiceLoginChoiceManual).performClick();
+		verify(coordinator).chooseManualLogin();
+	}
+
 }
