@@ -4,26 +4,19 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.WebView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 /** Covers automated login steps while keeping interactive forms accessible. */
 final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.PresentationListener {
-	private static final long TIMEOUT_MS = 30_000;
 	private final Activity activity;
 	private final WebView webView;
 	private final View overlay;
 	private final View reset;
 	private final TextView status;
 	private final FairvoiceLoginCoordinator coordinator;
-	private final Handler handler = new Handler(Looper.getMainLooper());
-	private final Runnable timeout;
-	private boolean timeoutPending;
 	private boolean destroyed;
 	private long revision;
 	private int previousAccessibility;
@@ -44,11 +37,6 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 			privacyPolicy.setOnClickListener(view -> activity.startActivity(
 				new Intent(Intent.ACTION_VIEW, Uri.parse(view.getTag().toString()))));
 		}
-		timeout = () -> {
-			if (destroyed || !isVisible()) { return; }
-			continueManually();
-			Toast.makeText(activity, R.string.fairvoice_login_timeout, Toast.LENGTH_LONG).show();
-		};
 		coordinator.setPresentationListener(this);
 	}
 
@@ -62,21 +50,16 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 			case ROUTING_ERROR:
 				show(presentation == FairvoiceLoginCoordinator.Presentation.ROUTING_ERROR
 					? R.string.login_routing_unavailable : R.string.login_routing_loading);
-				handler.removeCallbacks(timeout);
-				timeoutPending = false;
 				View retry = activity.findViewById(R.id.fairvoiceLoginManual);
 				retry.setVisibility(presentation == FairvoiceLoginCoordinator.Presentation.ROUTING_ERROR ? View.VISIBLE : View.GONE);
 				((TextView) retry).setText(R.string.login_routing_retry);
 				retry.setOnClickListener(ignored -> coordinator.retryPreparation());
 				break;
 			case ERROR:
-				Toast.makeText(activity, R.string.fairvoice_login_unavailable, Toast.LENGTH_LONG).show();
 				hide();
 				break;
 			case CHOICE:
 				show(R.string.fairvoice_login_choice);
-				handler.removeCallbacks(timeout);
-				timeoutPending = false;
 				activity.findViewById(R.id.fairvoiceLoginProgress).setVisibility(View.GONE);
 				activity.findViewById(R.id.fairvoiceLoginManual).setVisibility(View.GONE);
 				activity.findViewById(R.id.fairvoiceLoginChoices).setVisibility(View.VISIBLE);
@@ -118,11 +101,7 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 			overlay.requestFocus();
 		}
 		if (!activity.getString(message).contentEquals(status.getText())) { status.setText(message); }
-		// Redirects and duplicate ready callbacks must not extend a stalled operation.
-		if (!timeoutPending) {
-			timeoutPending = true;
-			handler.postDelayed(timeout, TIMEOUT_MS);
-		}
+
 	}
 
 	private void revealWhenRendered(long currentRevision, long navigation, long attempt) {
@@ -137,8 +116,6 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 	}
 
 	private void hide() {
-		handler.removeCallbacks(timeout);
-		timeoutPending = false;
 		if (isVisible()) {
 			overlay.clearFocus();
 			overlay.setVisibility(View.GONE);

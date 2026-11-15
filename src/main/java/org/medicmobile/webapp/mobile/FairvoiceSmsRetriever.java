@@ -10,7 +10,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.widget.Toast;
 
 import com.google.android.gms.auth.api.phone.SmsRetriever;
 import com.google.android.gms.common.api.CommonStatusCodes;
@@ -25,7 +24,6 @@ final class FairvoiceSmsRetriever {
 	interface StartCallback { void onReady(); }
 
 	private static final String LOG_TAG = "FairvoiceSmsRetriever";
-	private static final long WINDOW_MS = 5 * 60 * 1000L;
 	// Sender contract: "Fairvoice login code: 123456\n<11-character app hash>".
 	private static final Pattern MESSAGE = Pattern.compile(
 		"\\AFairvoice login code: ([0-9]{6})\\r?\\n[A-Za-z0-9+/]{11}\\z");
@@ -33,7 +31,6 @@ final class FairvoiceSmsRetriever {
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final FairvoiceLoginCoordinator coordinator;
 	private BroadcastReceiver receiver;
-	private Runnable timeout;
 	private long attempt;
 	private long generation;
 	private String code;
@@ -75,7 +72,6 @@ final class FairvoiceSmsRetriever {
 					code = parsed;
 					pending = false;
 					expectedHash = null;
-					if (timeout != null) { handler.removeCallbacks(timeout); timeout = null; }
 					unregister();
 					coordinator.onCodeAvailable(coordinator.getNavigationId(), attemptId);
 				}
@@ -85,15 +81,11 @@ final class FairvoiceSmsRetriever {
 			IntentFilter filter = new IntentFilter(SmsRetriever.SMS_RETRIEVED_ACTION);
 			ContextCompat.registerReceiver(activity, receiver, filter, SmsRetriever.SEND_PERMISSION, handler,
 				ContextCompat.RECEIVER_EXPORTED);
-			timeout = () -> {
-				if (pending && generation == activeGeneration && attempt == attemptId) { manualFallback(); }
-			};
-			handler.postDelayed(timeout, WINDOW_MS);
 			SmsRetriever.getClient(activity).startSmsRetriever()
 				.addOnCompleteListener(activity, task -> {
 					if (generation != activeGeneration || attempt != attemptId || !pending) { return; }
 					if (!task.isSuccessful()) { manualFallback(); }
-					else { deliverReady(); }
+					else { coordinator.onSmsListening(attempt); deliverReady(); }
 				});
 		} catch (RuntimeException | LinkageError error) {
 			manualFallback();
@@ -115,7 +107,6 @@ final class FairvoiceSmsRetriever {
 		code = null;
 		expectedHash = null;
 		readyCallback = null;
-		if (timeout != null) { handler.removeCallbacks(timeout); timeout = null; }
 		unregister();
 	}
 
@@ -129,10 +120,7 @@ final class FairvoiceSmsRetriever {
 	private void manualFallback() {
 		StartCallback callback = readyCallback;
 		stop();
-		Toast.makeText(activity, callback == null ? R.string.fairvoice_login_timeout : R.string.fairvoice_sms_manual,
-			Toast.LENGTH_LONG).show();
-		if (callback != null) { callback.onReady(); }
-		else { coordinator.chooseManualLogin(); }
+		coordinator.onSmsUnavailable(attempt, callback);
 	}
 
 	private void deliverReady() {

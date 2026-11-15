@@ -123,7 +123,7 @@ public class FairvoiceLoginCoordinatorTest {
 		coordinator.initialize(view);
 		coordinator.chooseManualLogin();
 		coordinator.setPreparation(callback -> { requests.add(callback); return subscription; }, false);
-		coordinator.onNavigationStarted(LOGIN);
+		coordinator.onNavigationStarted("https://playstore.fairvoice.net/medic/login");
 		assertEquals(1, requests.size());
 		coordinator.resetLogin(view);
 		verify(subscription).cancel();
@@ -871,6 +871,14 @@ public class FairvoiceLoginCoordinatorTest {
 		int count = scripts.size();
 		ready.get(0).onReady();
 		assertEquals(count, scripts.size());
+		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
+	}
+
+	@Test public void progressTimeoutIsNotExtendedByRedirects() {
+		navigate(LOGIN, "login");
+		org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(20));
+		navigate(RAUTHY, "rauthy");
+		org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(10));
 		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
 	}
 

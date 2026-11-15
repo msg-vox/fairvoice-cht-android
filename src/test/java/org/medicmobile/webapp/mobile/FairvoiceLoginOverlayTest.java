@@ -95,10 +95,11 @@ public class FairvoiceLoginOverlayTest {
 		View reset = activity.findViewById(R.id.fairvoiceLoginReset);
 		assertFalse(overlay.isVisible());
 		assertEquals(View.VISIBLE, reset.getVisibility());
-		reset.performClick();
-		verify(webView).loadUrl("about:blank");
-		assertTrue(overlay.isVisible());
-		assertEquals(View.VISIBLE, activity.findViewById(R.id.fairvoiceLoginChoices).getVisibility());
+		try (org.mockito.MockedStatic<FairvoiceLoginReset> resetAction = org.mockito.Mockito.mockStatic(FairvoiceLoginReset.class)) {
+			reset.performClick();
+			resetAction.verify(() -> FairvoiceLoginReset.restart(webView));
+		}
+		assertFalse(coordinator.settings().hasSelection());
 	}
 
 	@Test
@@ -164,15 +165,6 @@ public class FairvoiceLoginOverlayTest {
 		assertFalse(overlay.isVisible());
 	}
 
-	@Test
-	public void timeoutIsNotExtendedByRedirectsOrStatusChanges() {
-		present(FairvoiceLoginCoordinator.Presentation.PREPARING);
-		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20));
-		present(FairvoiceLoginCoordinator.Presentation.SIGNING_IN);
-		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
-		verify(coordinator).chooseManualLogin();
-		assertFalse(overlay.isVisible());
-	}
 
 	@Test
 	public void waitingForSmsHasNoOverlayTimeout() {
