@@ -62,7 +62,7 @@ assemble-all-debug:
 #   make org=fairvoice flavor=fairvoice assemble publish-staging
 publish-staging:
 	$(eval FLAVOR_LOWER := $(shell echo ${flavor} | tr [:upper:] [:lower:]))
-	$(eval APK := $(firstword $(wildcard build/outputs/apk/${FLAVOR_LOWER}/release/cht-android-*-${FLAVOR_LOWER}-${STAGING_ABI}-release.apk)))
+	$(eval APK := $(firstword $(wildcard build/outputs/apk/${FLAVOR_LOWER}/release/*-${FLAVOR_LOWER}-release.apk)))
 	$(if ${APK},,$(error No ${STAGING_ABI} release APK found for flavor "${FLAVOR_LOWER}". Build it first with "make org=${org} flavor=${flavor} assemble"))
 	./scripts/publish-staging.sh "${APK}" "${FLAVOR_LOWER}" "${STAGING_SSH}" "${STAGING_DIR}"
 
