@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 
-PACKAGE = "org.medicmobile.webapp.mobile.fairvoice"
+PACKAGE = "com.msgvox.mobile.fairvoice"
 
 
 def main() -> None:
