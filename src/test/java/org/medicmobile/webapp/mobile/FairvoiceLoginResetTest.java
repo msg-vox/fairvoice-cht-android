@@ -45,7 +45,10 @@ public class FairvoiceLoginResetTest {
 		when(view.getSettings()).thenReturn(settings);
 		CookieManager cookies = mock(CookieManager.class);
 		ArgumentCaptor<ValueCallback<Boolean>> callback = ArgumentCaptor.forClass(ValueCallback.class);
-		try (MockedStatic<CookieManager> managers = mockStatic(CookieManager.class)) {
+		android.webkit.WebStorage storage = mock(android.webkit.WebStorage.class);
+		try (MockedStatic<CookieManager> managers = mockStatic(CookieManager.class);
+			MockedStatic<android.webkit.WebStorage> stores = mockStatic(android.webkit.WebStorage.class)) {
+			stores.when(android.webkit.WebStorage::getInstance).thenReturn(storage);
 			managers.when(CookieManager::getInstance).thenReturn(cookies);
 			FairvoiceLoginReset.restart(view);
 			verify(view).stopLoading();
@@ -67,6 +70,8 @@ public class FairvoiceLoginResetTest {
 			assertEquals(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK, launch.getFlags());
 			assertNull(launch.getData());
 			assertFalse(launch.hasExtra("url"));
+			verify(storage, never()).deleteAllData();
+			verify(view, never()).clearCache(org.mockito.ArgumentMatchers.anyBoolean());
 		}
 	}
 }
