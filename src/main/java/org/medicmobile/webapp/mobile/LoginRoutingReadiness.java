@@ -83,6 +83,7 @@ public class LoginRoutingReadiness extends Fragment {
 		if (!visible || getActivity() == null || getActivity().isFinishing() || getActivity().isDestroyed()) { return; }
 		EmbeddedBrowserActivity activity = (EmbeddedBrowserActivity) getActivity();
 		if (ready != null) { activity.initializeBrowser(ready, startupValidated); startupValidated = false; return; }
+		if (FairvoiceLoginOverlay.showRoutingReadiness(activity, failed, () -> { refresh(); render(); })) { return; }
 		LinearLayout layout = new LinearLayout(activity);
 		layout.setOrientation(LinearLayout.VERTICAL);
 		layout.setGravity(android.view.Gravity.CENTER);

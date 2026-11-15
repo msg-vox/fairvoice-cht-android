@@ -31,12 +31,44 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 		status = activity.findViewById(R.id.fairvoiceLoginStatus);
 		activity.findViewById(R.id.fairvoiceLoginChoiceManual).setOnClickListener(ignored -> coordinator.chooseManualLogin());
 		activity.findViewById(R.id.fairvoiceLoginManual).setOnClickListener(ignored -> continueManually());
-		View privacyPolicy = activity.findViewById(R.id.fairvoiceLoginPrivacyPolicy);
-		if (privacyPolicy != null) {
-			privacyPolicy.setOnClickListener(view -> activity.startActivity(
+		wirePrivacyPolicy(activity, overlay);
+		coordinator.setPresentationListener(this);
+	}
+
+	/** Show the same entry layout before a validated routing snapshot can initialize the browser. */
+	static boolean showRoutingReadiness(Activity activity, boolean failed, Runnable retry) {
+		View entry = activity.getLayoutInflater().inflate(R.layout.fairvoice_login_overlay,
+			activity.findViewById(android.R.id.content), false);
+		View number = entry.findViewById(R.id.fairvoicePhoneNumber);
+		if (number == null) { return false; }
+		entry.setVisibility(View.VISIBLE);
+		entry.findViewById(R.id.fairvoiceLoginChoices).setVisibility(View.VISIBLE);
+		for (int id : new int[] { R.id.fairvoicePhoneNumber, R.id.fairvoicePhoneCountry,
+			R.id.fairvoicePhoneSuggestion, R.id.fairvoiceLoginAutomatic, R.id.fairvoiceLoginChoiceManual }) {
+			entry.findViewById(id).setEnabled(false);
+		}
+		String region = FairvoicePhoneNumbers.suggestedRegion(activity);
+		((TextView) entry.findViewById(R.id.fairvoicePhoneCountry)).setText(region == null
+			? activity.getString(R.string.fairvoice_country_choose)
+			: FairvoiceCountryPicker.label(region, java.util.Locale.getDefault()));
+		((TextView) entry.findViewById(R.id.fairvoiceLoginStatus)).setText(failed
+			? R.string.login_routing_unavailable : R.string.login_routing_loading);
+		entry.findViewById(R.id.fairvoiceLoginProgress).setVisibility(failed ? View.GONE : View.VISIBLE);
+		TextView retryButton = entry.findViewById(R.id.fairvoiceLoginManual);
+		retryButton.setText(R.string.login_routing_retry);
+		retryButton.setVisibility(failed ? View.VISIBLE : View.GONE);
+		retryButton.setOnClickListener(ignored -> retry.run());
+		wirePrivacyPolicy(activity, entry);
+		activity.setContentView(entry);
+		return true;
+	}
+
+	private static void wirePrivacyPolicy(Activity activity, View root) {
+		View policy = root.findViewById(R.id.fairvoiceLoginPrivacyPolicy);
+		if (policy != null) {
+			policy.setOnClickListener(view -> activity.startActivity(
 				new Intent(Intent.ACTION_VIEW, Uri.parse(view.getTag().toString()))));
 		}
-		coordinator.setPresentationListener(this);
 	}
 
 	@Override public void onPresentationChanged(FairvoiceLoginCoordinator.Presentation presentation,

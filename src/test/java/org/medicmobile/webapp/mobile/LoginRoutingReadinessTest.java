@@ -46,11 +46,19 @@ public class LoginRoutingReadinessTest {
 			Browser activity = controller.get();
 			activity.getFragmentManager().executePendingTransactions();
 			assertNull(activity.initialized);
+			android.view.View phone = activity.findViewById(R.id.fairvoicePhoneNumber);
+			if (phone != null) {
+				assertFalse(phone.isEnabled());
+				assertFalse(activity.findViewById(R.id.fairvoiceLoginAutomatic).isEnabled());
+				assertTrue(activity.findViewById(R.id.fairvoiceLoginPrivacyPolicy).isShown());
+			}
 			activity.onNewIntent(new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/tasks")));
 			assertNull(activity.initialized);
 			listener.getValue().onResult(LoginRoutingRepository.Result.error("transport"));
 			android.view.ViewGroup content = activity.findViewById(android.R.id.content);
-			Button retry = (Button) ((LinearLayout) content.getChildAt(0)).getChildAt(1);
+			Button retry = activity.findViewById(R.id.fairvoiceLoginManual);
+			if (retry == null) { retry = (Button) ((LinearLayout) content.getChildAt(0)).getChildAt(1); }
+			assertTrue(retry.isShown());
 			retry.performClick();
 			verify(repository, times(2)).refresh(anyString(), any());
 			LoginRouting routing = LoginRoutingTest.configuration();

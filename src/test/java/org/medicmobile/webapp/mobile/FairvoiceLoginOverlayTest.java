@@ -205,4 +205,19 @@ public class FairvoiceLoginOverlayTest {
 		verify(coordinator).chooseManualLogin();
 	}
 
+	@Test public void startupRoutingUsesPhoneEntryWithPrivacyAndExplicitRetry() {
+		org.junit.Assume.assumeTrue("fairvoice".equals(BuildConfig.FLAVOR));
+		java.util.concurrent.atomic.AtomicInteger retries = new java.util.concurrent.atomic.AtomicInteger();
+		assertTrue(FairvoiceLoginOverlay.showRoutingReadiness(activity, true, retries::incrementAndGet));
+		assertFalse(activity.findViewById(R.id.fairvoiceLoginAutomatic).isEnabled());
+		assertFalse(activity.findViewById(R.id.fairvoiceLoginChoiceManual).isEnabled());
+		assertTrue(activity.findViewById(R.id.fairvoicePhoneNumber).isShown());
+		activity.findViewById(R.id.fairvoiceLoginManual).performClick();
+		assertEquals(1, retries.get());
+		activity.findViewById(R.id.fairvoiceLoginPrivacyPolicy).performClick();
+		assertEquals(Intent.ACTION_VIEW, shadowOf(activity).getNextStartedActivity().getAction());
+		assertTrue(FairvoiceLoginOverlay.showRoutingReadiness(activity, false, retries::incrementAndGet));
+		assertEquals(View.GONE, activity.findViewById(R.id.fairvoiceLoginManual).getVisibility());
+	}
+
 }
