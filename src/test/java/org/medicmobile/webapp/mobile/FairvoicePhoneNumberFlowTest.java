@@ -1,12 +1,9 @@
 package org.medicmobile.webapp.mobile;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.os.Looper;
-import android.view.View;
-import android.view.ViewGroup;
 import android.widget.EditText;
 import android.webkit.WebView;
 
@@ -20,7 +17,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowAlertDialog;
 import static org.robolectric.Shadows.shadowOf;
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
@@ -34,96 +30,124 @@ public class FairvoicePhoneNumberFlowTest {
 	private FairvoiceLoginCoordinator coordinator;
 	private FairvoicePhoneNumberFlow flow;
 	private SignInClient client;
+	private EditText number;
 
 	@Before public void setup() throws Exception {
 		activity = Robolectric.buildActivity(Activity.class).setup().get();
+		activity.setContentView(R.layout.main);
+		number = activity.findViewById(R.id.fairvoicePhoneNumber);
+		org.junit.Assume.assumeNotNull(number); // The form belongs to Fairvoice's resources.
 		view = mock(WebView.class);
 		coordinator = new FairvoiceLoginCoordinator(LoginRoutingTest.settings());
 		client = mock(SignInClient.class);
 		when(client.getPhoneNumberHintIntent(any())).thenReturn(new TaskCompletionSource<PendingIntent>().getTask());
 		flow = new FairvoicePhoneNumberFlow(activity, coordinator, client);
 		coordinator.setPhoneFormListener(flow);
+		new FairvoiceLoginOverlay(activity, view, coordinator);
 		coordinator.initialize(view);
-		coordinator.startAutomaticLogin(view);
 	}
 
 	@After public void cleanup() {
-		coordinator.destroy();
+		if (coordinator != null) { coordinator.destroy(); }
 		activity.finish();
 	}
 
-	private EditText input(View parent) {
-		if (parent instanceof EditText) { return (EditText) parent; }
-		if (parent instanceof ViewGroup) {
-			ViewGroup group = (ViewGroup) parent;
-			for (int index = 0; index < group.getChildCount(); index++) {
-				EditText result = input(group.getChildAt(index));
-				if (result != null) { return result; }
-			}
-		}
-		return null;
-	}
+	private void send() { activity.findViewById(R.id.fairvoiceLoginAutomatic).performClick(); }
 
-	private AlertDialog hint(String number) throws Exception {
+	private void hint(String proposed) throws Exception {
+		flow.requestHint();
 		Intent data = new Intent();
-		when(client.getPhoneNumberFromIntent(data)).thenReturn(number);
+		when(client.getPhoneNumberFromIntent(data)).thenReturn(proposed);
 		flow.onHintResult(Activity.RESULT_OK, data);
 		shadowOf(Looper.getMainLooper()).idle();
-		return ShadowAlertDialog.getLatestAlertDialog();
 	}
 
-	@Test public void hintIsConfirmedBeforeBackendNavigationAndCanBeEdited() throws Exception {
-		AlertDialog dialog = hint("+33612345678");
+	@Test public void entryIsFirstAndDoesNotRequestSuggestionAutomatically() {
+		assertTrue(activity.findViewById(R.id.fairvoiceLoginChoices).isShown());
+		verify(client, never()).getPhoneNumberHintIntent(any());
 		verify(view, never()).loadUrl(anyString());
-		EditText number = input(dialog.getWindow().getDecorView());
-		number.setText("+919876543210");
-		dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-		assertNotNull(number.getError()); // The explicit country change requires confirmation.
-		verify(view, never()).loadUrl(anyString());
-		dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
-		assertFalse(dialog.isShowing());
-	}
-
-	@Test public void unsupportedAndInvalidNumbersStayOnEntryWithManualOption() throws Exception {
-		AlertDialog dialog = hint("+12025550123");
-		dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-		EditText number = input(dialog.getWindow().getDecorView());
-		assertNotNull(number.getError());
-		number.setText("invalid");
-		dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-		assertTrue(dialog.isShowing());
-		verify(view, never()).loadUrl(anyString());
-		dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
-		shadowOf(Looper.getMainLooper()).idle();
-		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
-	}
-
-	@Test public void cancelledHintAllowsTypedNumber() {
-		flow.onHintResult(Activity.RESULT_CANCELED, null);
-		shadowOf(Looper.getMainLooper()).idle();
-		AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
-		input(dialog.getWindow().getDecorView()).setText("+2250701234567");
-		dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-		// An initial locale suggestion may differ from the explicitly typed country.
-		if (dialog.isShowing()) { dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick(); }
+		number.setText("+2250701234567");
+		send();
+		if (coordinator.getState() == FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE) { send(); }
 		verify(view).loadUrl("https://cote.fairvoice.net/medic/login");
 	}
 
-	@Test public void unavailablePlayServicesAllowsEntry() {
-		coordinator.chooseManualLogin();
-		coordinator.initialize(view);
-		when(client.getPhoneNumberHintIntent(any())).thenReturn(Tasks.forException(new IllegalStateException("unavailable")));
-		coordinator.startAutomaticLogin(view);
-		shadowOf(Looper.getMainLooper()).idle();
-		assertTrue(ShadowAlertDialog.getLatestAlertDialog().isShowing());
+	@Test public void suggestionFillsWithoutSubmittingAndCanBeEdited() throws Exception {
+		hint("+33612345678");
+		assertEquals("+33612345678", number.getText().toString());
+		verify(view, never()).loadUrl(anyString());
+		number.setText("+919876543210");
+		send();
+		assertNotNull(number.getError()); // Step 3 removes this country-correction confirmation.
+		verify(view, never()).loadUrl(anyString());
+		send();
+		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
 	}
 
-	@Test public void cancelledAttemptIgnoresLateHint() throws Exception {
+	@Test public void unsupportedAndInvalidNumbersStayOnEntryWithManualOption() throws Exception {
+		hint("+12025550123");
+		send();
+		assertNotNull(number.getError());
+		number.setText("invalid");
+		send();
+		assertNotNull(number.getError());
+		verify(view, never()).loadUrl(anyString());
+		activity.findViewById(R.id.fairvoiceLoginChoiceManual).performClick();
+		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
+	}
+
+	@Test public void cancelledSuggestionPreservesTypedNumber() {
+		number.setText("+2250701234567");
+		flow.requestHint();
+		flow.onHintResult(Activity.RESULT_CANCELED, null);
+		assertEquals("+2250701234567", number.getText().toString());
+		send();
+		if (coordinator.getState() == FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE) { send(); }
+		verify(view).loadUrl("https://cote.fairvoice.net/medic/login");
+	}
+
+	@Test public void unavailablePlayServicesLeavesEntryUsable() {
+		when(client.getPhoneNumberHintIntent(any())).thenReturn(Tasks.forException(new IllegalStateException("unavailable")));
+		flow.requestHint();
+		shadowOf(Looper.getMainLooper()).idle();
+		assertNotNull(number.getError());
+		assertTrue(activity.findViewById(R.id.fairvoiceLoginAutomatic).isEnabled());
+		number.setText("+919876543210");
+		send();
+		if (coordinator.getState() == FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE) { send(); }
+		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
+	}
+
+	@Test public void cancelledAttemptIgnoresLateSuggestion() throws Exception {
+		flow.requestHint();
 		coordinator.chooseManualLogin();
 		clearInvocations(view);
-		hint("+919876543210");
+		Intent data = new Intent();
+		when(client.getPhoneNumberFromIntent(data)).thenReturn("+919876543210");
+		flow.onHintResult(Activity.RESULT_OK, data);
+		assertEquals("", number.getText().toString());
 		verify(view, never()).loadUrl(anyString());
-		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+	}
+
+	@Test public void routingFailureDisablesSubmissionUntilRetryCompletes() throws Exception {
+		java.util.List<java.util.function.Consumer<LoginRouting>> requests = new java.util.ArrayList<>();
+		coordinator.setPreparation(callback -> {
+			requests.add(callback);
+			return mock(LoginRoutingRepository.Subscription.class);
+		}, false);
+		coordinator.initialize(view);
+		number.setText("+919876543210");
+		assertFalse(activity.findViewById(R.id.fairvoiceLoginAutomatic).isEnabled());
+		send();
+		requests.get(0).accept(null);
+		assertTrue(activity.findViewById(R.id.fairvoiceLoginChoices).isShown());
+		activity.findViewById(R.id.fairvoiceLoginManual).performClick();
+		assertEquals(2, requests.size());
+		requests.get(1).accept(LoginRoutingTest.configuration());
+		assertTrue(activity.findViewById(R.id.fairvoiceLoginAutomatic).isEnabled());
+		verify(view, never()).loadUrl(anyString());
+		send();
+		if (coordinator.getState() == FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE) { send(); }
+		verify(view).loadUrl("https://hredd.fairvoice.net/medic/login");
 	}
 }

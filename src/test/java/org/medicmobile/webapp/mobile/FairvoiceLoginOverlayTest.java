@@ -73,7 +73,7 @@ public class FairvoiceLoginOverlayTest {
 	public void privacyPolicyOpensInBrowserBeforeLogin() {
 		View privacyPolicy = activity.findViewById(R.id.fairvoiceLoginPrivacyPolicy);
 		org.junit.Assume.assumeNotNull(privacyPolicy);
-		present(FairvoiceLoginCoordinator.Presentation.CHOICE);
+		present(FairvoiceLoginCoordinator.Presentation.NUMBER_ENTRY);
 		assertTrue(privacyPolicy.isShown());
 		privacyPolicy.performClick();
 		Intent intent = shadowOf(activity).getNextStartedActivity();
@@ -106,7 +106,7 @@ public class FairvoiceLoginOverlayTest {
 	public void resetRemainsAvailableOnFormsAndFallbackButHidesAfterLogin() {
 		when(coordinator.isResetAvailable()).thenReturn(true);
 		View reset = activity.findViewById(R.id.fairvoiceLoginReset);
-		present(FairvoiceLoginCoordinator.Presentation.CHOICE);
+		present(FairvoiceLoginCoordinator.Presentation.NUMBER_ENTRY);
 		assertEquals(View.VISIBLE, reset.getVisibility());
 		present(FairvoiceLoginCoordinator.Presentation.PREPARING);
 		present(FairvoiceLoginCoordinator.Presentation.CODE_READY);
@@ -122,17 +122,13 @@ public class FairvoiceLoginOverlayTest {
 	}
 
 	@Test
-	public void choiceEmphasizesAutomaticAndWaitsWithoutTimeout() {
-		present(FairvoiceLoginCoordinator.Presentation.CHOICE);
-		View automatic = activity.findViewById(R.id.fairvoiceLoginAutomatic);
-		assertTrue(automatic.hasFocus());
+	public void phoneEntryWaitsWithoutTimeoutAndKeepsManualChoice() {
+		present(FairvoiceLoginCoordinator.Presentation.NUMBER_ENTRY);
 		assertEquals(View.GONE, activity.findViewById(R.id.fairvoiceLoginProgress).getVisibility());
 		assertEquals(View.VISIBLE, activity.findViewById(R.id.fairvoiceLoginChoices).getVisibility());
 		shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(5));
 		assertTrue(overlay.isVisible());
 		verify(coordinator, times(0)).chooseManualLogin();
-		automatic.performClick();
-		verify(coordinator).startAutomaticLogin(webView);
 		activity.findViewById(R.id.fairvoiceLoginChoiceManual).performClick();
 		verify(coordinator).chooseManualLogin();
 	}

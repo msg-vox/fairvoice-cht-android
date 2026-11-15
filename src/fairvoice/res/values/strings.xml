@@ -5,4 +5,8 @@
   <string name="fairvoice_privacy_policy">Privacy policy</string>
   <string name="fairvoice_privacy_policy_url" translatable="false">https://msg-vox.com/policies/FAIRVOICE_PRIVACY_POLICY.html</string>
   <string name="login_routing_url" translatable="false">https://sms-idp.fairvoice.net/android/configuration.json</string>
+  <string name="fairvoice_phone_suggestion">Use this phone’s number</string>
+  <string name="fairvoice_phone_send">Send code</string>
+  <string name="fairvoice_login_choice">Enter your mobile number</string>
+  <string name="fairvoice_phone_help">Choose your country and enter your mobile number to receive a login code.</string>
 </resources>

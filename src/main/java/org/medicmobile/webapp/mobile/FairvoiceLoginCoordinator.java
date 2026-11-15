@@ -61,7 +61,7 @@ final class FairvoiceLoginCoordinator {
 		view.stopLoading();
 		mode = Mode.PROVIDER;
 		state = State.IDLE;
-		if (preparation == null || attemptPrepared) { showChoice(); return; }
+		if (preparation == null || attemptPrepared) { showPhoneEntry(); return; }
 		preparing = true;
 		preparationFailed = false;
 		long generation = ++preparationGeneration;
@@ -79,13 +79,13 @@ final class FairvoiceLoginCoordinator {
 			attemptPrepared = true;
 			backend = snapshot.manual;
 			if (backendNavigationListener != null) { backendNavigationListener.run(); }
-			showChoice();
+			showPhoneEntry();
 		});
 	}
 
-	private void showChoice() {
+	private void showPhoneEntry() {
 		mode = Mode.PROVIDER;
-		present(Presentation.CHOICE);
+		startAutomaticLogin(activeView);
 	}
 	private LoginRouting.Backend backend;
 	private WebView activeView;
@@ -114,8 +114,7 @@ final class FairvoiceLoginCoordinator {
 		settings.clearSelection();
 		backend = settings.routing.manual;
 		if (backendNavigationListener != null) { backendNavigationListener.run(); }
-		mode = Mode.PROVIDER;
-		present(Presentation.CHOICE);
+		showPhoneEntry();
 		return true;
 	}
 
@@ -259,8 +258,8 @@ final class FairvoiceLoginCoordinator {
 			if (state == State.COMPLETE) { state = State.IDLE; }
 			loginView = null;
 			if (mode == Mode.PROVIDER) {
-				mode = Mode.PROVIDER;
-				present(Presentation.CHOICE);
+				if (activeView != null) { showPhoneEntry(); }
+				else { present(Presentation.NUMBER_ENTRY); }
 			} else if (mode == Mode.PHONE) {
 				present(Presentation.SIGNING_IN);
 			} else {
@@ -290,6 +289,7 @@ final class FairvoiceLoginCoordinator {
 		if (mode == Mode.MANUAL && page != Page.CHT_RETURN) { return; }
 		if (page == Page.CHT_LOGIN && mode == Mode.PROVIDER) {
 			loginView = view;
+			showPhoneEntry();
 			return;
 		}
 		// Provider callbacks render briefly while their scripts redirect back to CHT.
@@ -308,7 +308,7 @@ final class FairvoiceLoginCoordinator {
 	}
 
 	void startAutomaticLogin(WebView view) {
-		if (destroyed || mode != Mode.PROVIDER) { return; }
+		if (destroyed || preparing || preparationFailed || mode != Mode.PROVIDER) { return; }
 		view.stopLoading();
 		activeView = view;
 		mode = Mode.PHONE;

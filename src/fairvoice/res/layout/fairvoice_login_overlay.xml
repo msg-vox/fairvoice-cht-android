@@ -15,11 +15,15 @@
   tools:ignore="Overdraw">
   <!-- The opaque background intentionally covers the live WebView beneath it. -->
 
-  <Space
-    android:layout_width="1dp"
-    android:layout_height="0dp"
-    android:layout_weight="1" />
-
+  <ScrollView
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center"
+      android:orientation="vertical">
   <ImageView
     android:layout_width="96dp"
     android:layout_height="96dp"
@@ -59,6 +63,29 @@
     android:orientation="vertical"
     android:visibility="gone">
     <Button
+      android:id="@id/fairvoicePhoneCountry"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:contentDescription="@string/fairvoice_country_label"
+      android:textAllCaps="false" />
+    <EditText
+      android:id="@id/fairvoicePhoneNumber"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:minHeight="48dp"
+      android:inputType="phone"
+      android:singleLine="true"
+      android:autofillHints="phone"
+      android:contentDescription="@string/fairvoice_phone_label"
+      android:hint="@string/fairvoice_phone_hint" />
+    <Button
+      android:id="@id/fairvoicePhoneSuggestion"
+      style="?android:attr/borderlessButtonStyle"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:text="@string/fairvoice_phone_suggestion"
+      android:textAllCaps="false" />
+    <Button
       android:id="@+id/fairvoiceLoginAutomatic"
       android:layout_width="match_parent"
       android:layout_height="64dp"
@@ -66,7 +93,7 @@
       android:backgroundTint="?android:attr/colorAccent"
       android:textColor="@android:color/white"
       android:textSize="20sp"
-      android:text="@string/fairvoice_login_automatic"
+      android:text="@string/fairvoice_phone_send"
       android:textAllCaps="false" />
     <Button
       android:id="@+id/fairvoiceLoginChoiceManual"
@@ -76,7 +103,7 @@
       android:layout_marginTop="12dp"
       android:minHeight="48dp"
       android:textSize="14sp"
-      android:text="@string/fairvoice_login_choice_manual"
+      android:text="@string/fairvoice_phone_web_form"
       android:textAllCaps="false" />
   </LinearLayout>
 
@@ -100,8 +127,6 @@
     android:textAllCaps="false"
     tools:ignore="InconsistentLayout" />
 
-  <Space
-    android:layout_width="1dp"
-    android:layout_height="0dp"
-    android:layout_weight="2" />
+    </LinearLayout>
+  </ScrollView>
 </LinearLayout>

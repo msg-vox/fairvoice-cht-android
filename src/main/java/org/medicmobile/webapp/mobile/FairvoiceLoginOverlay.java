@@ -29,7 +29,6 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 		reset = activity.findViewById(R.id.fairvoiceLoginReset);
 		reset.setOnClickListener(ignored -> coordinator.resetLogin(webView));
 		status = activity.findViewById(R.id.fairvoiceLoginStatus);
-		activity.findViewById(R.id.fairvoiceLoginAutomatic).setOnClickListener(ignored -> coordinator.startAutomaticLogin(webView));
 		activity.findViewById(R.id.fairvoiceLoginChoiceManual).setOnClickListener(ignored -> coordinator.chooseManualLogin());
 		activity.findViewById(R.id.fairvoiceLoginManual).setOnClickListener(ignored -> continueManually());
 		View privacyPolicy = activity.findViewById(R.id.fairvoiceLoginPrivacyPolicy);
@@ -50,6 +49,9 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 			case ROUTING_ERROR:
 				show(presentation == FairvoiceLoginCoordinator.Presentation.ROUTING_ERROR
 					? R.string.login_routing_unavailable : R.string.login_routing_loading);
+				activity.findViewById(R.id.fairvoiceLoginChoices).setVisibility(View.VISIBLE);
+				activity.findViewById(R.id.fairvoiceLoginAutomatic).setEnabled(false);
+				activity.findViewById(R.id.fairvoiceLoginChoiceManual).setEnabled(false);
 				View retry = activity.findViewById(R.id.fairvoiceLoginManual);
 				retry.setVisibility(presentation == FairvoiceLoginCoordinator.Presentation.ROUTING_ERROR ? View.VISIBLE : View.GONE);
 				((TextView) retry).setText(R.string.login_routing_retry);
@@ -58,12 +60,16 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 			case ERROR:
 				hide();
 				break;
+			case NUMBER_ENTRY:
 			case CHOICE:
 				show(R.string.fairvoice_login_choice);
+				activity.findViewById(R.id.fairvoiceLoginAutomatic).setEnabled(true);
+				activity.findViewById(R.id.fairvoiceLoginChoiceManual).setEnabled(true);
 				activity.findViewById(R.id.fairvoiceLoginProgress).setVisibility(View.GONE);
 				activity.findViewById(R.id.fairvoiceLoginManual).setVisibility(View.GONE);
 				activity.findViewById(R.id.fairvoiceLoginChoices).setVisibility(View.VISIBLE);
-				activity.findViewById(R.id.fairvoiceLoginAutomatic).requestFocus();
+				View number = activity.findViewById(R.id.fairvoicePhoneNumber);
+				if (number != null) { number.requestFocus(); }
 				break;
 			case PREPARING:
 				show(R.string.fairvoice_login_preparing);

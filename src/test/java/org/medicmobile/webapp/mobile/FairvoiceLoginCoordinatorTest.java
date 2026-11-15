@@ -285,7 +285,7 @@ public class FairvoiceLoginCoordinatorTest {
 		when(view.getUrl()).thenReturn(LOGIN);
 		coordinator.onNavigationStarted(LOGIN);
 		coordinator.onPageReady(view, LOGIN);
-		assertEquals(FairvoiceLoginCoordinator.Presentation.CHOICE, events.get(events.size() - 1));
+		assertEquals(FairvoiceLoginCoordinator.Presentation.NUMBER_ENTRY, events.get(events.size() - 1));
 		assertTrue(scripts.isEmpty());
 		coordinator.startAutomaticLogin(view);
 		assertTrue(scripts.isEmpty());
@@ -317,10 +317,10 @@ public class FairvoiceLoginCoordinatorTest {
 		navigate(RETURN, "complete");
 		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
 		assertEquals(FairvoiceLoginCoordinator.Presentation.COMPLETE, events.get(events.size() - 1));
-		assertEquals(1, events.stream().filter(event -> event == FairvoiceLoginCoordinator.Presentation.CHOICE).count());
+		assertEquals(2, events.stream().filter(event -> event == FairvoiceLoginCoordinator.Presentation.NUMBER_ENTRY).count());
 		// Logging out starts a fresh flow and offers the choice again.
 		coordinator.onNavigationStarted(LOGIN);
-		assertEquals(FairvoiceLoginCoordinator.Presentation.CHOICE, events.get(events.size() - 1));
+		assertEquals(FairvoiceLoginCoordinator.Presentation.NUMBER_ENTRY, events.get(events.size() - 1));
 	}
 
 	@Test
@@ -355,7 +355,7 @@ public class FairvoiceLoginCoordinatorTest {
 		navigate(RETURN, "complete");
 		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
 		assertEquals(FairvoiceLoginCoordinator.Presentation.COMPLETE, events.get(events.size() - 1));
-		assertEquals(2, events.stream().filter(event -> event == FairvoiceLoginCoordinator.Presentation.CHOICE).count());
+		assertEquals(3, events.stream().filter(event -> event == FairvoiceLoginCoordinator.Presentation.NUMBER_ENTRY).count());
 	}
 
 	@Test

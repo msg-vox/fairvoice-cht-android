@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <item name="fairvoiceLoginPrivacyPolicy" type="id" />
+  <item name="fairvoicePhoneNumber" type="id" />
+  <item name="fairvoicePhoneCountry" type="id" />
+  <item name="fairvoicePhoneSuggestion" type="id" />
 </resources>

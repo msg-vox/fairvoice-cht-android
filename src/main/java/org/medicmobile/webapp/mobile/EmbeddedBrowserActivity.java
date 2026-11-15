@@ -121,8 +121,6 @@ public class EmbeddedBrowserActivity extends Activity {
 				if (container != null) { enableUrlHandlers(container); }
 				setNativeBridgeEnabled(true);
 			});
-			fairvoicePhoneNumberFlow = new FairvoicePhoneNumberFlow(this, fairvoiceLoginCoordinator);
-			fairvoiceLoginCoordinator.setPhoneFormListener(fairvoicePhoneNumberFlow);
 		}
 
 		setContentView(R.layout.main);
@@ -147,6 +145,8 @@ public class EmbeddedBrowserActivity extends Activity {
 		container = findViewById(R.id.wbvMain);
 		container.getSettings().setGeolocationEnabled(false);
 		if (fairvoiceLoginCoordinator != null) {
+			fairvoicePhoneNumberFlow = new FairvoicePhoneNumberFlow(this, fairvoiceLoginCoordinator);
+			fairvoiceLoginCoordinator.setPhoneFormListener(fairvoicePhoneNumberFlow);
 			fairvoiceLoginOverlay = new FairvoiceLoginOverlay(this, container, fairvoiceLoginCoordinator);
 		}
 
