@@ -584,15 +584,20 @@ final class FairvoiceLoginCoordinator {
 	/** Only failures for the current document may release its login overlay. */
 	void onHttpError(String url, int status) {
 		// Verification errors can return a client-error status with an editable code form.
-		if (status >= 400 && status < 500 && isSmsPath(url, "login/verify", "login/verify")) { return; }
+		if ((status == 400 || status == 401 || status == 422)
+			&& isSmsPath(url, "login/verify", "login/verify")) { return; }
 		onLoadFailed(url);
 	}
 
-	void onLoadFailed(String url) {
+	boolean onLoadFailed(String url) {
+		if (!destroyed && (state == State.PRE_AUTH_PHONE || state == State.NAVIGATION_ERROR
+			|| preparing || preparationFailed)) { return true; }
 		if (!destroyed && state != State.IDLE && state != State.COMPLETE
 			&& url != null && url.equals(currentUrl)) {
 			navigationError();
+			return true;
 		}
+		return false;
 	}
 
 	void cancel() {

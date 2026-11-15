@@ -979,4 +979,27 @@ public class FairvoiceLoginCoordinatorTest {
 		assertEquals(FairvoiceLoginCoordinator.State.COMPLETE, coordinator.getState());
 	}
 
+	@Test public void missingVerificationEndpointShowsPersistentNavigationError() {
+		navigate(LOGIN, "login");
+		navigate(RAUTHY, "rauthy");
+		navigate(PHONE, "phone");
+		navigate(CODE, "code");
+		String url = CODE.replace("login/start", "login/verify");
+		coordinator.onNavigationStarted(url);
+		coordinator.onHttpError(url, 404);
+		assertEquals(FairvoiceLoginCoordinator.State.NAVIGATION_ERROR, coordinator.getState());
+		assertEquals("cote", coordinator.settings().selected().id);
+	}
+
+	@Test public void lateAndDuplicateFailuresDoNotReplaceNativeRecoveryScreens() {
+		coordinator.initialize(view);
+		assertTrue(coordinator.onLoadFailed(LOGIN));
+		assertEquals(FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE, coordinator.getState());
+		assertTrue(coordinator.confirmNumber(view, "+2250701234567"));
+		assertTrue(coordinator.onLoadFailed(LOGIN));
+		assertTrue(coordinator.onLoadFailed(LOGIN));
+		assertEquals(FairvoiceLoginCoordinator.State.NAVIGATION_ERROR, coordinator.getState());
+		assertEquals("cote", coordinator.settings().selected().id);
+	}
+
 }

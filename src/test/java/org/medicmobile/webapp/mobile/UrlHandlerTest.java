@@ -254,4 +254,21 @@ public class UrlHandlerTest {
 		assertTrue(handler.shouldOverrideUrlLoading(webView, webResourceRequest));
 	}
 
+	@Test public void handledLoginFailureDoesNotLaunchGenericConnectionError() {
+		FairvoiceLoginCoordinator coordinator = mock(FairvoiceLoginCoordinator.class);
+		handler = new UrlHandler(parentActivity, settingsStore, coordinator);
+		String url = APP_URL + "/medic/login";
+		when(coordinator.onLoadFailed(url)).thenReturn(true);
+		when(webResourceRequest.getUrl()).thenReturn(Uri.parse(url));
+		when(webResourceRequest.isForMainFrame()).thenReturn(true);
+		when(settingsStore.isRootUrl(url)).thenReturn(true);
+		WebResourceError error = mock(WebResourceError.class);
+		when(error.getErrorCode()).thenReturn(android.webkit.WebViewClient.ERROR_HOST_LOOKUP);
+		when(error.getDescription()).thenReturn("offline");
+		handler.onReceivedError(webView, webResourceRequest, error);
+		handler.onReceivedError(webView, android.webkit.WebViewClient.ERROR_HOST_LOOKUP, "offline", url);
+		verify(parentActivity, never()).startActivity(any());
+		verify(parentActivity, never()).evaluateJavascript(any(), anyBoolean());
+	}
+
 }

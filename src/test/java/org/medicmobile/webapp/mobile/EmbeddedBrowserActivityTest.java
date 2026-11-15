@@ -375,26 +375,31 @@ public class EmbeddedBrowserActivityTest {
 		}
 	}
 	@Test
-	public void freshInstallShowsChoicesOnlyWhenRoutingIsConfigured() {
+	public void freshInstallShowsPhoneEntryOnlyWhenRoutingIsConfigured() {
 		scenarioRule.getScenario().onActivity(activity ->
 			assertEquals(activity.getString(R.string.login_routing_url).isEmpty() ? View.GONE : View.VISIBLE,
 				activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility()));
 	}
 
 	@Test
-	public void fairvoiceLoginOverlayCanBeDismissedWithBack() {
+	public void backFromPhoneEntryResetsInsteadOfSelectingManualServer() {
 		assumeTrue("fairvoice".equals(BuildConfig.FLAVOR));
 		scenarioRule.getScenario().onActivity(activity -> {
 			WebView webView = activity.findViewById(R.id.wbvMain);
 			assertEquals(null, webView.getUrl());
 			assertEquals(View.VISIBLE, activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility());
-			activity.onBackPressed();
-			assertEquals(View.GONE, activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility());
+			try (MockedStatic<FairvoiceLoginReset> reset = mockStatic(FairvoiceLoginReset.class)) {
+				activity.onBackPressed();
+				reset.verify(() -> FairvoiceLoginReset.restart(webView));
+			}
+			RoutedSettingsStore settings = RoutedSettingsStore.dynamic(activity.getSharedPreferences(
+				SettingsStore.class.getName(), Context.MODE_PRIVATE));
+			assertEquals(null, settings);
 		});
 	}
 
 	@Test
-	public void recreationReturnsToChoicesWithoutRestoringAuthenticationTransaction() {
+	public void recreationReturnsToPhoneEntryWithoutRestoringAuthenticationTransaction() {
 		assumeTrue("fairvoice".equals(BuildConfig.FLAVOR));
 		scenarioRule.getScenario().onActivity(activity -> {
 			WebView webView = activity.findViewById(R.id.wbvMain);
@@ -405,6 +410,69 @@ public class EmbeddedBrowserActivityTest {
 		scenarioRule.getScenario().onActivity(activity ->
 			assertEquals(activity.getString(R.string.login_routing_url).isEmpty() ? View.GONE : View.VISIBLE,
 				activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility()));
+	}
+
+	@Test public void interruptedPhoneLoginAfterRotationRequiresExplicitResubmission() {
+		assumeTrue("fairvoice".equals(BuildConfig.FLAVOR));
+		scenarioRule.getScenario().onActivity(activity -> {
+			android.widget.EditText number = activity.findViewById(R.id.fairvoicePhoneNumber);
+			number.setText("+919876543210");
+			activity.findViewById(R.id.fairvoiceLoginAutomatic).performClick();
+			assertEquals("https://hredd.fairvoice.net/medic/login",
+				shadowOf((WebView) activity.findViewById(R.id.wbvMain)).getLastLoadedUrl());
+		});
+		scenarioRule.getScenario().recreate();
+		scenarioRule.getScenario().onActivity(activity -> {
+			assertEquals(View.VISIBLE, activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility());
+			WebView view = activity.findViewById(R.id.wbvMain);
+			assertEquals(null, shadowOf(view).getLastLoadedUrl());
+			android.widget.EditText number = activity.findViewById(R.id.fairvoicePhoneNumber);
+			number.setText("+2250701234567");
+			activity.findViewById(R.id.fairvoiceLoginAutomatic).performClick();
+			assertEquals("https://cote.fairvoice.net/medic/login", shadowOf(view).getLastLoadedUrl());
+		});
+	}
+
+	@Test public void completedSessionReopensWithoutPhoneEntryEvenWhenLoadingFailsOffline() {
+		assumeTrue("fairvoice".equals(BuildConfig.FLAVOR));
+		scenarioRule.getScenario().onActivity(activity -> {
+			try {
+				SharedPreferences prefs = activity.getSharedPreferences(SettingsStore.class.getName(), Context.MODE_PRIVATE);
+				RoutedSettingsStore saved = new RoutedSettingsStore(prefs, LoginRoutingTest.configuration());
+				saved.select(saved.routing.backend("hredd"), true);
+				saved.markAuthenticated();
+			} catch (Exception exception) { throw new AssertionError(exception); }
+		});
+		scenarioRule.getScenario().recreate();
+		scenarioRule.getScenario().onActivity(activity -> {
+			WebView view = activity.findViewById(R.id.wbvMain);
+			String url = shadowOf(view).getLastLoadedUrl();
+			assertEquals("https://hredd.fairvoice.net", url);
+			android.webkit.WebViewClient client = shadowOf(view).getWebViewClient();
+			client.onPageStarted(view, url, null);
+			client.onReceivedError(view, android.webkit.WebViewClient.ERROR_HOST_LOOKUP, "offline", url);
+			assertEquals(View.GONE, activity.findViewById(R.id.fairvoiceLoginOverlay).getVisibility());
+			RoutedSettingsStore saved = RoutedSettingsStore.dynamic(activity.getSharedPreferences(
+				SettingsStore.class.getName(), Context.MODE_PRIVATE));
+			assertFalse(saved.isLoginPending());
+			assertEquals("hredd", saved.selected().id);
+		});
+	}
+
+	@Test public void selectingBackendKeepsBridgeDisabledOnExistingProviderDocument() {
+		assumeTrue("fairvoice".equals(BuildConfig.FLAVOR));
+		scenarioRule.getScenario().onActivity(activity -> {
+			WebView view = activity.findViewById(R.id.wbvMain);
+			String provider = "https://users-cote.fairvoice.net/sms-idp/login/verify";
+			view.loadUrl(provider);
+			shadowOf(view).getWebViewClient().onPageStarted(view, provider, null);
+			assertEquals(null, shadowOf(view).getJavascriptInterface("medicmobile_android"));
+			((android.widget.EditText) activity.findViewById(R.id.fairvoicePhoneNumber)).setText("+919876543210");
+			activity.findViewById(R.id.fairvoiceLoginAutomatic).performClick();
+			assertEquals(null, shadowOf(view).getJavascriptInterface("medicmobile_android"));
+			shadowOf(view).getWebViewClient().onPageStarted(view, "https://hredd.fairvoice.net/medic/login", null);
+			assertTrue(shadowOf(view).getJavascriptInterface("medicmobile_android") != null);
+		});
 	}
 
 }

@@ -154,7 +154,7 @@ public class UrlHandler extends WebViewClient {
 	@Override
 	public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
 		logError(errorCode, description, failingUrl);
-		if (fairvoiceLoginCoordinator != null) { fairvoiceLoginCoordinator.onLoadFailed(failingUrl); }
+		if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.onLoadFailed(failingUrl)) { return; }
 
 		if (!this.settings.isRootUrl(failingUrl)) {
 			super.onReceivedError(view, errorCode, description, failingUrl);
@@ -175,9 +175,7 @@ public class UrlHandler extends WebViewClient {
 			super.onReceivedError(view, request, error);
 			return;
 		}
-		if (fairvoiceLoginCoordinator != null) {
-			fairvoiceLoginCoordinator.onLoadFailed(failingUrl);
-		}
+		if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.onLoadFailed(failingUrl)) { return; }
 
 		if (!this.settings.isRootUrl(failingUrl)) {
 			super.onReceivedError(view, request, error);

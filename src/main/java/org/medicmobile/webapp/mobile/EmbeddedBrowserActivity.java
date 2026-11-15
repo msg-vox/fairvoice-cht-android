@@ -119,7 +119,7 @@ public class EmbeddedBrowserActivity extends Activity {
 				settings = fairvoiceLoginCoordinator.settings();
 				appUrl = settings.getAppUrl();
 				if (container != null) { enableUrlHandlers(container); }
-				setNativeBridgeEnabled(true);
+				setNativeBridgeEnabled(container != null && LoginRouting.hasOrigin(container.getUrl(), appUrl));
 			});
 		}
 
