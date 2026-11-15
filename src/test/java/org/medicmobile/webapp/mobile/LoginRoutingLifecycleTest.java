@@ -121,7 +121,13 @@ public class LoginRoutingLifecycleTest {
 		coordinator.chooseManualLogin();
 		assertSame(attempt, coordinator.settings());
 		assertEquals(2, validators.size());
-		coordinator.resetLogin(view);
+		try (org.mockito.MockedStatic<FairvoiceLoginReset> reset = org.mockito.Mockito.mockStatic(FairvoiceLoginReset.class)) {
+			coordinator.resetLogin(view);
+			reset.verify(() -> FairvoiceLoginReset.restart(view));
+		}
+		assertFalse(attempt.hasSelection());
+		createCoordinator(new RoutedSettingsStore(preferences, cache.read().routing, false));
+		assertTrue(coordinator.initialize(view));
 		work.remove().run();
 		coordinator.startAutomaticLogin(view);
 		assertTrue(coordinator.confirmNumber(view, "+2250701234567"));

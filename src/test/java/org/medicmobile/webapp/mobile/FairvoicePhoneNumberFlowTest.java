@@ -111,7 +111,8 @@ public class FairvoicePhoneNumberFlowTest {
 	}
 
 	@Test public void unavailablePlayServicesAllowsEntry() {
-		coordinator.resetLogin(view);
+		coordinator.chooseManualLogin();
+		coordinator.initialize(view);
 		when(client.getPhoneNumberHintIntent(any())).thenReturn(Tasks.forException(new IllegalStateException("unavailable")));
 		coordinator.startAutomaticLogin(view);
 		shadowOf(Looper.getMainLooper()).idle();

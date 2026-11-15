@@ -589,27 +589,14 @@ final class FairvoiceLoginCoordinator {
 		present(Presentation.FALLBACK);
 	}
 
-	/** Abandon pending work and return to the manual/automatic choice. */
+	/** Clear the interrupted login and relaunch with a fresh browser after cookie removal. */
 	void resetLogin(WebView view) {
 		if (destroyed || !resetAvailable) { return; }
-		if (preparation != null) {
-			attemptPrepared = false;
-			prepareLogin(view);
-			return;
-		}
-		cancel();
-		attemptId++;
-		manualLogin = false;
-		state = State.IDLE;
-		lastLoginNavigationId = -1;
-		view.stopLoading();
+		// Retire this coordinator so late page, routing and SMS callbacks cannot revive it.
+		destroy();
+		resetAvailable = false;
 		settings.clearSelection();
-		backend = settings.routing.manual;
-		if (backendNavigationListener != null) { backendNavigationListener.run(); }
-		clearHistory = true;
-		view.loadUrl("about:blank");
-		choosingLogin = true;
-		present(Presentation.CHOICE);
+		FairvoiceLoginReset.restart(view);
 	}
 
 	void destroy() {

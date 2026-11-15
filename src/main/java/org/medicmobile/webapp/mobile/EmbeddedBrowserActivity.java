@@ -22,6 +22,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.ConsoleMessage;
 import android.webkit.GeolocationPermissions;
@@ -238,6 +239,13 @@ public class EmbeddedBrowserActivity extends Activity {
 		if (fairvoiceLoginOverlay != null) { fairvoiceLoginOverlay.destroy(); }
 		if (fairvoiceLoginCoordinator != null) {
 			fairvoiceLoginCoordinator.destroy();
+		}
+		if (container != null) {
+			if (container.getParent() instanceof ViewGroup) {
+				((ViewGroup) container.getParent()).removeView(container);
+			}
+			container.destroy();
+			container = null;
 		}
 		super.onDestroy();
 	}

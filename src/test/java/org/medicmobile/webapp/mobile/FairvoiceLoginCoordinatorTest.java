@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,9 +18,11 @@ import android.webkit.ValueCallback;
 import android.webkit.WebView;
 
 import org.json.JSONObject;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.MockedStatic;
 import org.robolectric.RobolectricTestRunner;
 
 import java.util.ArrayList;
@@ -36,11 +39,13 @@ public class FairvoiceLoginCoordinatorTest {
 
 	private FairvoiceLoginCoordinator coordinator;
 	private WebView view;
+	private MockedStatic<FairvoiceLoginReset> reset;
 	private final List<ValueCallback<String>> callbacks = new ArrayList<>();
 	private final List<String> scripts = new ArrayList<>();
 
 	@Before
 	public void setUp() throws Exception {
+		reset = mockStatic(FairvoiceLoginReset.class);
 		RoutedSettingsStore settings = LoginRoutingTest.settings();
 		settings.select(settings.routing.backend("cote"), true);
 		coordinator = new FairvoiceLoginCoordinator(settings);
@@ -50,6 +55,16 @@ public class FairvoiceLoginCoordinatorTest {
 			callbacks.add(invocation.getArgument(1));
 			return null;
 		}).when(view).evaluateJavascript(anyString(), any());
+	}
+
+	@After
+	public void tearDown() {
+		reset.close();
+	}
+
+	private void reopenAfterReset() {
+		coordinator = new FairvoiceLoginCoordinator(coordinator.settings());
+		assertTrue(coordinator.initialize(view));
 	}
 
 	@Test
@@ -77,45 +92,59 @@ public class FairvoiceLoginCoordinatorTest {
 	}
 
 	@Test
-	public void startupSnapshotIsFrozenUntilResetAndLateResultsAreIgnored() throws Exception {
+	public void resetClearsDynamicSelectionAndRetiresCoordinatorBeforeRestart() throws Exception {
 		List<java.util.function.Consumer<LoginRouting>> requests = new ArrayList<>();
-		coordinator.setPreparation(callback -> { requests.add(callback); return mock(LoginRoutingRepository.Subscription.class); }, true);
+		LoginRoutingRepository.Subscription subscription = mock(LoginRoutingRepository.Subscription.class);
+		coordinator.setPreparation(callback -> { requests.add(callback); return subscription; }, true);
 		assertTrue(coordinator.initialize(view));
 		coordinator.startAutomaticLogin(view);
 		assertTrue(coordinator.confirmNumber(view, "+2250701234567"));
 		assertTrue(requests.isEmpty());
 		RoutedSettingsStore attempt = coordinator.settings();
+		reset.when(() -> FairvoiceLoginReset.restart(view)).thenAnswer(invocation -> {
+			assertFalse(attempt.hasSelection());
+			assertFalse(attempt.isLoginPending());
+			assertFalse(coordinator.isResetAvailable());
+			return null;
+		});
 		coordinator.resetLogin(view);
-		assertEquals(1, requests.size());
 		coordinator.resetLogin(view);
-		assertEquals(2, requests.size());
-		requests.get(0).accept(LoginRoutingTest.configuration());
-		assertTrue(attempt == coordinator.settings());
-		requests.get(1).accept(LoginRoutingTest.configuration());
-		assertFalse(attempt == coordinator.settings());
+		reset.verify(() -> FairvoiceLoginReset.restart(view));
 		coordinator.startAutomaticLogin(view);
-		assertTrue(coordinator.confirmNumber(view, "+2250701234567"));
-		coordinator.resetLogin(view);
-		coordinator.destroy();
-		RoutedSettingsStore destroyed = coordinator.settings();
-		requests.get(2).accept(LoginRoutingTest.configuration());
-		assertTrue(destroyed == coordinator.settings());
+		coordinator.onNavigationStarted(LOGIN);
+		assertFalse(coordinator.confirmNumber(view, "+919876543210"));
+		assertTrue(requests.isEmpty());
 	}
 
 	@Test
-	public void changedDestinationAppliesOnlyAfterNextPreparation() throws Exception {
+	public void resetCancelsRoutingRefreshAndIgnoresItsLateResult() throws Exception {
 		List<java.util.function.Consumer<LoginRouting>> requests = new ArrayList<>();
-		coordinator.setPreparation(callback -> { requests.add(callback); return mock(LoginRoutingRepository.Subscription.class); }, true);
+		LoginRoutingRepository.Subscription subscription = mock(LoginRoutingRepository.Subscription.class);
+		coordinator.initialize(view);
+		coordinator.chooseManualLogin();
+		coordinator.setPreparation(callback -> { requests.add(callback); return subscription; }, false);
+		coordinator.onNavigationStarted(LOGIN);
+		assertEquals(1, requests.size());
+		coordinator.resetLogin(view);
+		verify(subscription).cancel();
+		requests.get(0).accept(LoginRoutingTest.configuration());
+		assertFalse(coordinator.settings().hasSelection());
+		reset.verify(() -> FairvoiceLoginReset.restart(view));
+	}
+
+	@Test
+	public void changedDestinationAppliesOnlyAfterRestartPreparation() throws Exception {
 		coordinator.initialize(view);
 		coordinator.startAutomaticLogin(view);
 		coordinator.confirmNumber(view, "+2250701234567");
 		LoginRouting replacement = LoginRouting.parseJson(LoginRoutingTest.configuration().toJson()
 			.replace("cote.fairvoice.net", "replacement.example"));
 		assertEquals("https://cote.fairvoice.net", coordinator.settings().getAppUrl());
-		coordinator.chooseManualLogin();
-		assertTrue(requests.isEmpty());
-		assertEquals("https://playstore.fairvoice.net", coordinator.settings().getAppUrl());
 		coordinator.resetLogin(view);
+		reopenAfterReset();
+		List<java.util.function.Consumer<LoginRouting>> requests = new ArrayList<>();
+		coordinator.setPreparation(callback -> { requests.add(callback); return mock(LoginRoutingRepository.Subscription.class); }, false);
+		coordinator.initialize(view);
 		requests.get(0).accept(replacement);
 		coordinator.startAutomaticLogin(view);
 		assertTrue(coordinator.confirmNumber(view, "+2250701234567"));
@@ -181,7 +210,7 @@ public class FairvoiceLoginCoordinatorTest {
 		verify(view).loadUrl("https://playstore.fairvoice.net/medic/login");
 		assertTrue(scripts.isEmpty());
 		coordinator.resetLogin(view);
-		verify(view).loadUrl("about:blank");
+		reset.verify(() -> FairvoiceLoginReset.restart(view));
 	}
 
 	@Test
@@ -210,18 +239,17 @@ public class FairvoiceLoginCoordinatorTest {
 		clearInvocations(retriever);
 		coordinator.resetLogin(view);
 		verify(retriever).stop();
-		verify(view, org.mockito.Mockito.atLeastOnce()).stopLoading();
-		verify(view).loadUrl("about:blank");
+		reset.verify(() -> FairvoiceLoginReset.restart(view));
 		assertTrue(coordinator.getAttemptId() > attempt);
 		late.onReceiveValue("\"code\"");
-		assertEquals(FairvoiceLoginCoordinator.State.IDLE, coordinator.getState());
-		assertTrue(coordinator.isResetAvailable());
+		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
+		assertFalse(coordinator.isResetAvailable());
 		when(view.getUrl()).thenReturn(LOGIN);
 		coordinator.onPageReady(view, LOGIN);
 		int before = scripts.size();
 		coordinator.startAutomaticLogin(view);
 		assertEquals(before, scripts.size());
-		assertEquals(FairvoiceLoginCoordinator.State.PRE_AUTH_PHONE, coordinator.getState());
+		assertEquals(FairvoiceLoginCoordinator.State.MANUAL_FALLBACK, coordinator.getState());
 	}
 
 	@Test
@@ -229,6 +257,7 @@ public class FairvoiceLoginCoordinatorTest {
 		coordinator.initialize(view);
 		coordinator.chooseManualLogin();
 		coordinator.resetLogin(view);
+		reopenAfterReset();
 		coordinator.startAutomaticLogin(view);
 		assertTrue(scripts.isEmpty());
 		assertTrue(coordinator.confirmNumber(view, "+919876543210"));
@@ -811,11 +840,10 @@ public class FairvoiceLoginCoordinatorTest {
 	public void resetDiscardsOldNumberAndCallbacksBeforeSelectingAnotherBackend() {
 		navigate(LOGIN, "login");
 		ValueCallback<String> old = callbacks.get(callbacks.size() - 1);
-		long attempt = coordinator.getAttemptId();
 		coordinator.resetLogin(view);
+		reopenAfterReset();
 		coordinator.startAutomaticLogin(view);
-		assertTrue(coordinator.getAttemptId() > attempt);
-		assertFalse(coordinator.isPreAuthCurrent(coordinator.getNavigationId(), attempt));
+		assertFalse(coordinator.settings().hasSelection());
 		assertTrue(coordinator.confirmNumber(view, "+919876543210"));
 		old.onReceiveValue("\"missing\"");
 		assertEquals(FairvoiceLoginCoordinator.State.CHT_LOGIN, coordinator.getState());
