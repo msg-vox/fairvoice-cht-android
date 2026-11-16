@@ -1,5 +1,7 @@
 package org.medicmobile.webapp.mobile;
 
+import static org.medicmobile.webapp.mobile.MedicLog.log;
+
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -130,9 +132,21 @@ final class FairvoiceSmsRetriever {
 	}
 
 	static String parse(String message, String expectedHash) {
-		if (message == null || message.getBytes(StandardCharsets.UTF_8).length > 140) { return null; }
+		if (message == null) {
+			log(FairvoiceSmsRetriever.class, "SMS diagnostic: expectedHash=%s, messagePresent=false", expectedHash);
+			return null;
+		}
+		int bytes = message.getBytes(StandardCharsets.UTF_8).length;
 		Matcher match = MESSAGE.matcher(message);
-		return match.matches() && expectedHash != null && message.endsWith(expectedHash)
+		boolean formatMatches = match.matches();
+		boolean hashMatches = expectedHash != null && message.endsWith(expectedHash);
+		boolean trailingWhitespace = !message.isEmpty()
+			&& Character.isWhitespace(message.charAt(message.length() - 1));
+		// Release diagnostic: never include the message or OTP in logs.
+		log(FairvoiceSmsRetriever.class,
+			"SMS diagnostic: expectedHash=%s, formatMatches=%s, hashMatches=%s, bytes=%d, trailingWhitespace=%s",
+			expectedHash, formatMatches, hashMatches, bytes, trailingWhitespace);
+		return bytes <= 140 && formatMatches && hashMatches
 			? match.group(1) : null;
 	}
 }
