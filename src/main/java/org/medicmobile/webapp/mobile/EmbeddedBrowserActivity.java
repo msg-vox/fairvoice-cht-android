@@ -25,6 +25,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -223,6 +224,8 @@ public class EmbeddedBrowserActivity extends Activity {
 	@Override
 	protected void onStop() {
 		if (container == null) { super.onStop(); return; }
+		// Save session cookies and later refreshes before the process can be removed from recents.
+		CookieManager.getInstance().flush();
 		String recentNavigation = container.getUrl();
 		if (isValidNavigationUrl(settings.getAppUrl(), recentNavigation)) {
 			try {

@@ -27,6 +27,7 @@ import android.os.Looper;
 import android.net.Uri;
 import android.view.View;
 import android.webkit.GeolocationPermissions;
+import android.webkit.CookieManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
@@ -108,6 +109,16 @@ public class EmbeddedBrowserActivityTest {
 	@Rule
 	public TestRule ruleChain = RuleChain.outerRule(new WorkManagerInitRule())
 		.around(new RoutingInitRule()).around(scenarioRule);
+
+	@Test
+	public void persistsCookiesWhenBrowserStops() {
+		CookieManager cookies = mock(CookieManager.class);
+		try (MockedStatic<CookieManager> managers = mockStatic(CookieManager.class)) {
+			managers.when(CookieManager::getInstance).thenReturn(cookies);
+			scenarioRule.getScenario().moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+			verify(cookies).flush();
+		}
+	}
 
 	@Implements(WebView.class)
 	public static class GeolocationCheckingWebView extends ShadowWebView {

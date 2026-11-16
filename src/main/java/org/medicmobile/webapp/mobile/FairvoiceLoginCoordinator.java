@@ -5,6 +5,7 @@ import static org.medicmobile.webapp.mobile.MedicLog.log;
 import android.net.Uri;
 import android.os.Looper;
 import android.os.Handler;
+import android.webkit.CookieManager;
 import android.webkit.WebView;
 
 import org.medicmobile.webapp.mobile.FairvoiceLoginPageAdapter.Page;
@@ -547,7 +548,10 @@ final class FairvoiceLoginCoordinator {
 				navigationError();
 				return true;
 			}
+			// Persist the browser session before recording that it can be resumed on startup.
+			CookieManager.getInstance().flush();
 			settings.markAuthenticated();
+			log(this, "Fairvoice login: session cookies persisted; login complete");
 			attemptPrepared = false;
 			state = State.COMPLETE;
 			resetAvailable = false;

@@ -14,6 +14,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebView;
 
@@ -65,6 +66,27 @@ public class FairvoiceLoginCoordinatorTest {
 	private void reopenAfterReset() {
 		coordinator = new FairvoiceLoginCoordinator(coordinator.settings());
 		assertTrue(coordinator.initialize(view));
+	}
+
+	@Test
+	public void persistsCookiesBeforeMarkingLoginCompleteAndResumesWithoutNewLogin() {
+		CookieManager cookies = mock(CookieManager.class);
+		RoutedSettingsStore saved = coordinator.settings();
+		doAnswer(invocation -> {
+			assertTrue(saved.isLoginPending());
+			return null;
+		}).when(cookies).flush();
+		try (MockedStatic<CookieManager> managers = mockStatic(CookieManager.class)) {
+			managers.when(CookieManager::getInstance).thenReturn(cookies);
+			navigate(LOGIN, "login");
+			navigate(RAUTHY, "rauthy");
+			navigate(PHONE, "phone");
+			navigate(CODE, "code");
+			navigate(RETURN, "complete");
+			verify(cookies).flush();
+			assertFalse(saved.isLoginPending());
+			assertFalse(new FairvoiceLoginCoordinator(saved).initialize(view));
+		}
 	}
 
 	@Test
