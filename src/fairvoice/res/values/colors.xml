@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Brand palette: Night Sky and digital Sky Blue, matching the Fairvoice launcher icon. -->
+  <color name="fairvoice_navy">#001B6E</color>
+  <color name="fairvoice_cyan">#0FC0FC</color>
+</resources>

@@ -109,8 +109,8 @@ final class FairvoiceLoginOverlay implements FairvoiceLoginCoordinator.Presentat
 				activity.findViewById(R.id.fairvoiceLoginProgress).setVisibility(View.GONE);
 				activity.findViewById(R.id.fairvoiceLoginManual).setVisibility(View.GONE);
 				activity.findViewById(R.id.fairvoiceLoginChoices).setVisibility(View.VISIBLE);
-				View number = activity.findViewById(R.id.fairvoicePhoneNumber);
-				if (number != null) { number.requestFocus(); }
+				View suggestion = activity.findViewById(R.id.fairvoicePhoneSuggestion);
+				if (suggestion != null) { suggestion.requestFocus(); }
 				break;
 			case PREPARING:
 				show(R.string.fairvoice_login_preparing);

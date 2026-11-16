@@ -66,6 +66,26 @@
         android:orientation="vertical">
         <Button
           tools:ignore="InconsistentLayout"
+          android:id="@id/fairvoicePhoneSuggestion"
+          android:layout_width="match_parent"
+          android:layout_height="64dp"
+          android:layout_marginTop="16dp"
+          android:backgroundTint="@color/fairvoice_login_primary"
+          android:textColor="@color/fairvoice_login_primary_text"
+          android:textSize="20sp"
+          android:textStyle="bold"
+          android:text="@string/fairvoice_phone_suggestion"
+          android:textAllCaps="false" />
+        <TextView
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="12dp"
+          android:layout_marginBottom="8dp"
+          android:gravity="center"
+          android:text="@string/fairvoice_phone_enter_alternative"
+          android:textAppearance="?android:attr/textAppearanceSmall" />
+        <Button
+          tools:ignore="InconsistentLayout"
           android:id="@id/fairvoicePhoneCountry"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
@@ -81,21 +101,13 @@
           android:autofillHints="phone"
           android:hint="@string/fairvoice_phone_hint" />
         <Button
-          tools:ignore="InconsistentLayout"
-          android:id="@id/fairvoicePhoneSuggestion"
-          style="?android:attr/borderlessButtonStyle"
-          android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          android:text="@string/fairvoice_phone_suggestion"
-          android:textAllCaps="false" />
-        <Button
           android:id="@+id/fairvoiceLoginAutomatic"
           android:layout_width="match_parent"
-          android:layout_height="64dp"
-          android:layout_marginTop="24dp"
-          android:backgroundTint="?android:attr/colorAccent"
-          android:textColor="@android:color/white"
-          android:textSize="20sp"
+          android:layout_height="52dp"
+          android:layout_marginTop="16dp"
+          android:backgroundTint="@color/fairvoice_login_secondary"
+          android:textColor="@color/fairvoice_login_secondary_text"
+          android:textSize="18sp"
           android:text="@string/fairvoice_phone_send"
           android:textAllCaps="false" />
       </LinearLayout>
