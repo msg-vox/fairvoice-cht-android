@@ -1,6 +1,7 @@
 package org.medicmobile.webapp.mobile;
 
 import static org.medicmobile.webapp.mobile.MedicLog.log;
+import static org.medicmobile.webapp.mobile.MedicLog.trace;
 
 import android.net.Uri;
 import android.os.Looper;
@@ -551,7 +552,7 @@ final class FairvoiceLoginCoordinator {
 			// Persist the browser session before recording that it can be resumed on startup.
 			CookieManager.getInstance().flush();
 			settings.markAuthenticated();
-			log(this, "Fairvoice login: session cookies persisted; login complete");
+			trace(this, "Fairvoice login: session cookies persisted; login complete");
 			attemptPrepared = false;
 			state = State.COMPLETE;
 			resetAvailable = false;
