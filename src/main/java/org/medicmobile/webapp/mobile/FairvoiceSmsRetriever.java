@@ -18,6 +18,7 @@ import com.google.android.gms.common.api.CommonStatusCodes;
 import com.google.android.gms.common.api.Status;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,7 +37,7 @@ final class FairvoiceSmsRetriever {
 	private long attempt;
 	private long generation;
 	private String code;
-	private String expectedHash;
+	private Set<String> expectedHashes;
 	private boolean pending;
 	private StartCallback readyCallback;
 
@@ -51,9 +52,9 @@ final class FairvoiceSmsRetriever {
 		long activeGeneration = generation;
 		pending = true;
 		readyCallback = callback;
-		try { expectedHash = FairvoiceSmsHash.installed(activity); }
-		catch (Exception | LinkageError error) { expectedHash = null; }
-		if (expectedHash == null) { manualFallback(); return; }
+		try { expectedHashes = FairvoiceSmsHash.installed(activity); }
+		catch (Exception | LinkageError error) { expectedHashes = null; }
+		if (expectedHashes == null || expectedHashes.isEmpty()) { manualFallback(); return; }
 		receiver = new BroadcastReceiver() {
 			@Override public void onReceive(Context context, Intent intent) {
 				if (!pending || generation != activeGeneration || attempt != attemptId
@@ -68,12 +69,12 @@ final class FairvoiceSmsRetriever {
 					manualFallback();
 				} else if (status.getStatusCode() == CommonStatusCodes.SUCCESS) {
 					String message = extras.getString(SmsRetriever.EXTRA_SMS_MESSAGE);
-					String parsed = parse(message, expectedHash);
+					String parsed = parse(message, expectedHashes);
 					Log.i(LOG_TAG, "SMS received; format=" + (parsed == null ? "rejected" : "accepted"));
 					if (parsed == null) { manualFallback(); return; }
 					code = parsed;
 					pending = false;
-					expectedHash = null;
+					expectedHashes = null;
 					unregister();
 					coordinator.onCodeAvailable(coordinator.getNavigationId(), attemptId);
 				}
@@ -107,7 +108,7 @@ final class FairvoiceSmsRetriever {
 		generation++;
 		pending = false;
 		code = null;
-		expectedHash = null;
+		expectedHashes = null;
 		readyCallback = null;
 		unregister();
 	}
@@ -131,21 +132,22 @@ final class FairvoiceSmsRetriever {
 		if (callback != null) { callback.onReady(); }
 	}
 
-	static String parse(String message, String expectedHash) {
+	static String parse(String message, Set<String> expectedHashes) {
 		if (message == null) {
-			log(FairvoiceSmsRetriever.class, "SMS diagnostic: expectedHash=%s, messagePresent=false", expectedHash);
+			log(FairvoiceSmsRetriever.class, "SMS diagnostic: expectedHashes=%s, messagePresent=false", expectedHashes);
 			return null;
 		}
 		int bytes = message.getBytes(StandardCharsets.UTF_8).length;
 		Matcher match = MESSAGE.matcher(message);
 		boolean formatMatches = match.matches();
-		boolean hashMatches = expectedHash != null && message.endsWith(expectedHash);
+		boolean hashMatches = formatMatches && expectedHashes != null
+			&& expectedHashes.contains(message.substring(message.length() - 11));
 		boolean trailingWhitespace = !message.isEmpty()
 			&& Character.isWhitespace(message.charAt(message.length() - 1));
 		// Release diagnostic: never include the message or OTP in logs.
 		log(FairvoiceSmsRetriever.class,
-			"SMS diagnostic: expectedHash=%s, formatMatches=%s, hashMatches=%s, bytes=%d, trailingWhitespace=%s",
-			expectedHash, formatMatches, hashMatches, bytes, trailingWhitespace);
+			"SMS diagnostic: expectedHashes=%s, formatMatches=%s, hashMatches=%s, bytes=%d, trailingWhitespace=%s",
+			expectedHashes, formatMatches, hashMatches, bytes, trailingWhitespace);
 		return bytes <= 140 && formatMatches && hashMatches
 			? match.group(1) : null;
 	}
