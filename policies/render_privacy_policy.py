@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Render the Fairvoice policy. Install dependencies with:
+"""Render the English and French Fairvoice policies. Install dependencies with:
 
   python3 -m pip install -r policies/requirements.txt
 
-Run without arguments to create policies/FAIRVOICE_PRIVACY_POLICY.html,
-or pass --output PATH to choose another destination.
+Run without arguments to create policies/FAIRVOICE_PRIVACY_POLICY.html and
+policies/FAIRVOICE_PRIVACY_POLICY.fr.html, or pass --output PATH to choose the
+English destination. The French page is written beside it with a .fr suffix.
 """
 
 import argparse
 from html import escape
 from pathlib import Path
+from urllib.parse import quote
 
 
 STYLE = """
@@ -64,7 +66,7 @@ def main():
   parser.add_argument(
     "--output", type=Path,
     default=Path(__file__).resolve().with_name("FAIRVOICE_PRIVACY_POLICY.html"),
-    help="destination HTML file (default: beside the source policy)",
+    help="English HTML file; also creates a sibling .fr page (default: beside the source policy)",
   )
   args = parser.parse_args()
   try:
@@ -74,30 +76,46 @@ def main():
                 f"-r {Path(__file__).resolve().with_name('requirements.txt')}\n")
 
   source = Path(__file__).resolve().with_name("FAIRVOICE_PRIVACY_POLICY.md")
+  french_output = args.output.with_stem(args.output.stem + ".fr")
+  pages = (
+    ("en", source, args.output, "Fairvoice Privacy Policy",
+     "Fairvoice Privacy Policy: information use, privacy rights, and contact details.",
+     french_output, "fr", "Français"),
+    ("fr", source.with_suffix(".fr.md"), french_output,
+     "Politique de confidentialité de Fairvoice",
+     "Politique de confidentialité de Fairvoice : utilisation des informations, droits et coordonnées.",
+     args.output, "en", "English"),
+  )
   try:
-    policy = source.read_text(encoding="utf-8")
-    content = markdown.markdown(policy, output_format="html")
-    title = escape("Fairvoice Privacy Policy")
-    document = f"""<!doctype html>
-<html lang="en">
+    documents = []
+    for language, policy_source, output, title, description, alternate, alternate_language, label in pages:
+      content = markdown.markdown(policy_source.read_text(encoding="utf-8"), output_format="html")
+      alternate_url = escape(quote(alternate.name))
+      document = f"""<!doctype html>
+<html lang="{language}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Fairvoice Privacy Policy: information use, privacy rights, and contact details.">
-  <title>{title}</title>
+  <meta name="description" content="{escape(description)}">
+  <title>{escape(title)}</title>
   <style>{STYLE}</style>
 </head>
 <body>
   <main>
+    <nav aria-label="{'Language' if language == 'en' else 'Langue'}">
+      <a href="{alternate_url}" hreflang="{alternate_language}" lang="{alternate_language}">{label}</a>
+    </nav>
 {content}
   </main>
 </body>
 </html>
 """
-    args.output.write_text(document, encoding="utf-8")
+      documents.append((output, document))
+    for output, document in documents:
+      output.write_text(document, encoding="utf-8")
+      print(f"Created {output}")
   except OSError as error:
     parser.exit(1, f"Could not render policy: {error}\n")
-  print(f"Created {args.output}")
 
 
 if __name__ == "__main__":
