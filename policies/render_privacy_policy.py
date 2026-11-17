@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Render the English and French Fairvoice policies. Install dependencies with:
+"""Render the English, French, Hindi, and Nepali Fairvoice policies. Install dependencies with:
 
   python3 -m pip install -r policies/requirements.txt
 
 Run without arguments to create policies/FAIRVOICE_PRIVACY_POLICY.html and
-policies/FAIRVOICE_PRIVACY_POLICY.fr.html, or pass --output PATH to choose the
-English destination. The French page is written beside it with a .fr suffix.
+its .fr, .hi, and .ne translations, or pass --output PATH to choose the
+English destination. Translations are written beside it with language suffixes.
 """
 
 import argparse
@@ -66,7 +66,7 @@ def main():
   parser.add_argument(
     "--output", type=Path,
     default=Path(__file__).resolve().with_name("FAIRVOICE_PRIVACY_POLICY.html"),
-    help="English HTML file; also creates a sibling .fr page (default: beside the source policy)",
+    help="English HTML file; also creates sibling .fr, .hi, and .ne pages (default: beside the source policy)",
   )
   args = parser.parse_args()
   try:
@@ -76,21 +76,33 @@ def main():
                 f"-r {Path(__file__).resolve().with_name('requirements.txt')}\n")
 
   source = Path(__file__).resolve().with_name("FAIRVOICE_PRIVACY_POLICY.md")
-  french_output = args.output.with_stem(args.output.stem + ".fr")
   pages = (
     ("en", source, args.output, "Fairvoice Privacy Policy",
      "Fairvoice Privacy Policy: information use, privacy rights, and contact details.",
-     french_output, "fr", "Français"),
-    ("fr", source.with_suffix(".fr.md"), french_output,
+     "English", "Language"),
+    ("fr", source.with_suffix(".fr.md"), args.output.with_stem(args.output.stem + ".fr"),
      "Politique de confidentialité de Fairvoice",
      "Politique de confidentialité de Fairvoice : utilisation des informations, droits et coordonnées.",
-     args.output, "en", "English"),
+     "Français", "Langue"),
+    ("hi", source.with_suffix(".hi.md"), args.output.with_stem(args.output.stem + ".hi"),
+     "Fairvoice गोपनीयता नीति",
+     "Fairvoice गोपनीयता नीति: जानकारी का उपयोग, गोपनीयता अधिकार और संपर्क विवरण।",
+     "हिन्दी", "भाषा"),
+    ("ne", source.with_suffix(".ne.md"), args.output.with_stem(args.output.stem + ".ne"),
+     "Fairvoice गोपनीयता नीति",
+     "Fairvoice गोपनीयता नीति: जानकारीको प्रयोग, गोपनीयता अधिकार र सम्पर्क विवरण।",
+     "नेपाली", "भाषा"),
   )
   try:
     documents = []
-    for language, policy_source, output, title, description, alternate, alternate_language, label in pages:
+    for language, policy_source, output, title, description, _, navigation_label in pages:
       content = markdown.markdown(policy_source.read_text(encoding="utf-8"), output_format="html")
-      alternate_url = escape(quote(alternate.name))
+      links = "\n      ".join(
+        f'<a href="{escape(quote(alternate.name))}" hreflang="{alternate_language}" '
+        f'lang="{alternate_language}">{escape(label)}</a>'
+        for alternate_language, _, alternate, _, _, label, _ in pages
+        if alternate_language != language
+      )
       document = f"""<!doctype html>
 <html lang="{language}">
 <head>
@@ -102,8 +114,8 @@ def main():
 </head>
 <body>
   <main>
-    <nav aria-label="{'Language' if language == 'en' else 'Langue'}">
-      <a href="{alternate_url}" hreflang="{alternate_language}" lang="{alternate_language}">{label}</a>
+    <nav aria-label="{escape(navigation_label)}">
+      {links}
     </nav>
 {content}
   </main>
