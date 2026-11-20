@@ -2,6 +2,7 @@ package org.medicmobile.webapp.mobile;
 
 import static org.medicmobile.webapp.mobile.MedicLog.warn;
 
+import android.annotation.SuppressLint;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
@@ -13,6 +14,7 @@ import android.service.notification.StatusBarNotification;
 import android.view.View;
 import android.webkit.WebView;
 
+import androidx.annotation.AnyThread;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
@@ -30,6 +32,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.function.Consumer;
 
 /** Owns the journal for one installation and serializes requests through the active CHT document. */
@@ -181,24 +185,42 @@ final class FairvoicePushRegistration {
 		if (browser == view) { flushDeliveries(); }
 	}
 
+	@AnyThread
+	@SuppressLint("ThreadConstraint") // The direct call is guarded by the main looper check.
 	void receiveMessage(Map<String, String> data, long sentAt, int ttl) {
-		main.post(() -> {
-			String binding = data.get(BINDING);
-			if (signInPage || !matchesBinding(binding)) { return; }
-			boolean foreground = isForeground();
-			if (!foreground) {
-				String configuredOrigin = originOf(SettingsStore.in(context).getAppUrl());
-				if (configuredOrigin.isEmpty() || !configuredOrigin.equals(store.getString(DEPLOYMENT, ""))) { return; }
-			}
-			JSONObject detail = messages.record(data, binding, sentAt, ttl, System.currentTimeMillis(), foreground);
-			if (detail == null) { return; }
-			if (foreground) {
-				banner.accept(detail.optString("sender_display_name"));
-				flushDeliveries();
-			} else {
-				FairvoiceMessagingService.showNotification(context, detail, taps);
-			}
-		});
+		if (Looper.myLooper() == main.getLooper()) {
+			deliverMessage(data, sentAt, ttl);
+			return;
+		}
+		// Serialize with WebView session changes and keep the FCM callback alive until delivery finishes.
+		FutureTask<Void> delivery = new FutureTask<>(() -> deliverMessage(data, sentAt, ttl), null);
+		if (!main.post(delivery)) { return; }
+		try {
+			delivery.get();
+		} catch (InterruptedException interrupted) {
+			delivery.cancel(false);
+			Thread.currentThread().interrupt();
+		} catch (ExecutionException failed) {
+			throw new IllegalStateException("Unable to deliver Fairvoice push message", failed.getCause());
+		}
+	}
+
+	private void deliverMessage(Map<String, String> data, long sentAt, int ttl) {
+		String binding = data.get(BINDING);
+		if (signInPage || !matchesBinding(binding)) { return; }
+		boolean foreground = isForeground();
+		if (!foreground) {
+			String configuredOrigin = originOf(SettingsStore.in(context).getAppUrl());
+			if (configuredOrigin.isEmpty() || !configuredOrigin.equals(store.getString(DEPLOYMENT, ""))) { return; }
+		}
+		JSONObject detail = messages.record(data, binding, sentAt, ttl, System.currentTimeMillis(), foreground);
+		if (detail == null) { return; }
+		if (foreground) {
+			banner.accept(detail.optString("sender_display_name"));
+			flushDeliveries();
+		} else {
+			FairvoiceMessagingService.showNotification(context, detail, taps);
+		}
 	}
 
 	boolean handleNotificationTap(Intent intent) {

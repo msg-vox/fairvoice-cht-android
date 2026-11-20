@@ -48,6 +48,8 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Queue;
 import java.util.UUID;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 @RunWith(RobolectricTestRunner.class)
 public class FairvoiceMessagingServiceTest {
@@ -163,6 +165,31 @@ public class FairvoiceMessagingServiceTest {
 
 	private static JSONObject bridgeMessage(String type) throws JSONException {
 		return new JSONObject().put("type", type).put("account_id", RECIPIENT).put("recipient_binding", BINDING);
+	}
+
+	@Test
+	@Config(sdk = Build.VERSION_CODES.O)
+	public void fcmWorkerReturnsAfterPostingBackgroundNotification() throws Exception {
+		configureAssociation();
+		RemoteMessage message = message(ALICE, "Alice Doe", BINDING);
+		FutureTask<Integer> callback = new FutureTask<>(() -> {
+			service.onMessageReceived(message);
+			return notifications().getActiveNotifications().length;
+		});
+		Thread worker = new Thread(callback);
+		worker.start();
+		try {
+			long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+			while (worker.isAlive() && worker.getState() != Thread.State.WAITING && System.nanoTime() < deadline) {
+				Thread.sleep(1);
+			}
+			assertEquals(Thread.State.WAITING, worker.getState());
+			assertEquals(0, notifications().getActiveNotifications().length);
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			assertEquals(1, callback.get(5, TimeUnit.SECONDS).intValue());
+		} finally {
+			worker.interrupt();
+		}
 	}
 
 	@Test
