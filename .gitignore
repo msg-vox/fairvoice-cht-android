@@ -3,6 +3,7 @@
 /*.log
 
 /local.properties
+google-services.json
 
 # IntelliJ IDEA files
 /.idea/
