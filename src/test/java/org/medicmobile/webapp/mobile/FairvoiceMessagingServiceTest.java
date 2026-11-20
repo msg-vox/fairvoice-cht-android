@@ -5,6 +5,9 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 import android.Manifest;
 import android.app.Notification;
@@ -17,8 +20,11 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
 import android.service.notification.StatusBarNotification;
+import android.webkit.WebView;
 
 import androidx.test.filters.SdkSuppress;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import com.google.firebase.messaging.RemoteMessage;
 
@@ -28,6 +34,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.MockedStatic;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
@@ -37,12 +44,15 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLog;
 import org.robolectric.util.ReflectionHelpers;
 
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Queue;
 import java.util.UUID;
 
 @RunWith(RobolectricTestRunner.class)
 public class FairvoiceMessagingServiceTest {
 	private static final String BINDING = "current-binding";
+	private static final String RECIPIENT = "org.couchdb.user:recipient";
 	private static final String ALICE = "org.couchdb.user:clinic:alice";
 	private static final String BOB = "org.couchdb.user:bob";
 
@@ -106,6 +116,57 @@ public class FairvoiceMessagingServiceTest {
 
 	@Test
 	@Config(sdk = Build.VERSION_CODES.O)
+	public void routesTwoServiceIssuedTapsThroughColdAndWarmBridgeDelivery() throws Exception {
+		String origin = configureAssociation().getAppUrl();
+		deliver(message(ALICE, "Alice Doe", BINDING));
+		deliver(message(BOB, "Bob", BINDING));
+		Intent aliceTap = savedTap(alert("New message from Alice Doe").getNotification());
+		Intent bobTap = savedTap(alert("New message from Bob").getNotification());
+
+		ReflectionHelpers.setStaticField(FairvoicePushRegistration.class, "instance", null);
+		FairvoicePushRegistration registration = FairvoicePushRegistration.in(service);
+		WebView browser = mock(WebView.class);
+		when(browser.isShown()).thenReturn(true);
+		Queue<JSONObject> bridge = new ArrayDeque<>();
+		try (MockedStatic<WebViewFeature> feature = mockStatic(WebViewFeature.class);
+			MockedStatic<WebViewCompat> compat = mockStatic(WebViewCompat.class)) {
+			feature.when(() -> WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)).thenReturn(true);
+			registration.attach(browser, origin);
+			assertTrue(registration.handleNotificationTap(aliceTap));
+			registration.pageStarted(browser, origin);
+			registration.resume(browser, name -> {});
+			registration.handleMessage(bridgeMessage("session"), bridge::add);
+			assertEquals("registration", bridge.remove().getString("type"));
+			assertTrue(bridge.isEmpty());
+
+			registration.handleMessage(bridgeMessage("ready").put("version", "1"), bridge::add);
+			acknowledgeTap(registration, bridge, ALICE);
+			assertTrue(registration.handleNotificationTap(aliceTap));
+			assertTrue(bridge.isEmpty());
+
+			assertTrue(registration.handleNotificationTap(bobTap));
+			acknowledgeTap(registration, bridge, BOB);
+			assertTrue(bridge.isEmpty());
+			registration.detach(browser);
+		}
+	}
+
+	private static void acknowledgeTap(FairvoicePushRegistration registration, Queue<JSONObject> bridge, String sender)
+		throws JSONException {
+		JSONObject envelope = bridge.remove();
+		assertEquals("tapped", envelope.getString("type"));
+		JSONObject detail = envelope.getJSONObject("detail");
+		assertEquals(sender, detail.getString("sender_account_id"));
+		registration.handleMessage(bridgeMessage("acknowledge").put("status", "handled")
+			.put("delivery_id", detail.getString("delivery_id")), bridge::add);
+	}
+
+	private static JSONObject bridgeMessage(String type) throws JSONException {
+		return new JSONObject().put("type", type).put("account_id", RECIPIENT).put("recipient_binding", BINDING);
+	}
+
+	@Test
+	@Config(sdk = Build.VERSION_CODES.O)
 	public void ignoresDuplicateAfterDismissalAndProcessRecreation() throws Exception {
 		configureAssociation();
 		RemoteMessage alice = message(ALICE, "Alice Doe", BINDING);
@@ -144,7 +205,7 @@ public class FairvoiceMessagingServiceTest {
 		settings.select(routing.manual, false);
 		settings.markAuthenticated();
 		service.getSharedPreferences("fairvoice-push-registration", Context.MODE_PRIVATE).edit()
-			.putString("deployment", settings.getAppUrl()).putString("account_id", "org.couchdb.user:recipient")
+			.putString("deployment", settings.getAppUrl()).putString("account_id", RECIPIENT)
 			.putString("recipient_binding", BINDING).commit();
 		return settings;
 	}
@@ -161,13 +222,17 @@ public class FairvoiceMessagingServiceTest {
 
 	private void assertTap(Notification notification, String sender) throws JSONException {
 		assertTrue(notification.contentIntent.isImmutable());
-		Intent tap = Shadows.shadowOf(notification.contentIntent).getSavedIntent();
+		Intent tap = savedTap(notification);
 		assertEquals(EmbeddedBrowserActivity.class.getName(), tap.getComponent().getClassName());
 		assertEquals(FairvoiceMessagingService.OPEN_CONVERSATION, tap.getAction());
 		assertNull(tap.getData());
 		JSONObject detail = new JSONObject(tap.getStringExtra(FairvoiceMessagingService.TAP_DETAIL));
 		assertEquals(sender, detail.getString("sender_account_id"));
 		assertEquals(BINDING, detail.getString("recipient_binding"));
+	}
+
+	private static Intent savedTap(Notification notification) {
+		return Shadows.shadowOf(notification.contentIntent).getSavedIntent();
 	}
 
 	private void deliver(RemoteMessage message) {
