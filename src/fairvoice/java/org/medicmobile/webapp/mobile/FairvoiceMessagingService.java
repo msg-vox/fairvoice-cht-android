@@ -13,6 +13,7 @@ import com.google.firebase.messaging.RemoteMessage;
 
 public class FairvoiceMessagingService extends FirebaseMessagingService {
 	static final String CHANNEL_ID = "incoming_messages";
+	static final String NOTIFICATION_TAG_PREFIX = "incoming_message:";
 
 	@Override
 	public void onCreate() {
@@ -27,10 +28,12 @@ public class FairvoiceMessagingService extends FirebaseMessagingService {
 	@Override
 	public void onMessageReceived(@NonNull RemoteMessage message) {
 		trace(this, "Received an FCM message");
+		if (!FairvoicePushRegistration.in(this).matchesBinding(message.getData().get("recipient_binding"))) { return; }
+		trace(this, "FCM message matches the active registration");
 	}
 
 	@Override
 	public void onNewToken(@NonNull String token) {
-		trace(this, "FCM registration token changed");
+		FairvoicePushRegistration.in(this).receiveToken(token);
 	}
 }

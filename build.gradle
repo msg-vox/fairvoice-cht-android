@@ -280,6 +280,7 @@ dependencies {
   implementation 'com.google.android.gms:play-services-auth:21.3.0'
   implementation 'com.google.android.gms:play-services-auth-api-phone:18.3.1'
   fairvoiceImplementation 'com.google.firebase:firebase-messaging:25.0.1'
+  fairvoiceImplementation 'androidx.webkit:webkit:1.14.0'
   implementation 'com.googlecode.libphonenumber:libphonenumber:9.0.40'
   implementation "androidx.datastore:datastore-preferences:1.1.7"
   implementation "androidx.datastore:datastore-preferences-rxjava3:1.1.7"

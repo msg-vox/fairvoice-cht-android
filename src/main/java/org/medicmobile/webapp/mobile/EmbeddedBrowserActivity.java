@@ -55,6 +55,7 @@ public class EmbeddedBrowserActivity extends Activity {
 	private FairvoiceLoginOverlay fairvoiceLoginOverlay;
 	private FairvoicePhoneNumberFlow fairvoicePhoneNumberFlow;
 	private FairvoiceSmsRetriever fairvoiceSmsRetriever;
+	private FairvoicePushRegistration pushRegistration;
 	private boolean javascriptInterfaceEnabled;
 	private boolean isMigrationRunning = false;
 
@@ -119,7 +120,10 @@ public class EmbeddedBrowserActivity extends Activity {
 			fairvoiceLoginCoordinator.setBackendNavigationListener(() -> {
 				settings = fairvoiceLoginCoordinator.settings();
 				appUrl = settings.getAppUrl();
-				if (container != null) { enableUrlHandlers(container); }
+				if (container != null) {
+					pushRegistration.attach(container, appUrl);
+					enableUrlHandlers(container);
+				}
 				setNativeBridgeEnabled(container != null && LoginRouting.hasOrigin(container.getUrl(), appUrl));
 			});
 		}
@@ -163,6 +167,8 @@ public class EmbeddedBrowserActivity extends Activity {
 		enableJavascript(container);
 		enableStorage(container);
 
+		pushRegistration = FairvoicePushRegistration.in(this);
+		pushRegistration.attach(container, appUrl);
 		enableUrlHandlers(container);
 
 		if (settings.allowsConfiguration()) {
@@ -222,6 +228,12 @@ public class EmbeddedBrowserActivity extends Activity {
 	}
 
 	@Override
+	protected void onResume() {
+		super.onResume();
+		if (pushRegistration != null) { pushRegistration.resume(container); }
+	}
+
+	@Override
 	protected void onStop() {
 		if (container == null) { super.onStop(); return; }
 		// Save session cookies and later refreshes before the process can be removed from recents.
@@ -239,6 +251,7 @@ public class EmbeddedBrowserActivity extends Activity {
 
 	@Override
 	protected void onDestroy() {
+		if (pushRegistration != null) { pushRegistration.detach(container); }
 		if (fairvoiceLoginOverlay != null) { fairvoiceLoginOverlay.destroy(); }
 		if (fairvoiceLoginCoordinator != null) {
 			fairvoiceLoginCoordinator.destroy();
@@ -484,6 +497,10 @@ public class EmbeddedBrowserActivity extends Activity {
 
 	private void enableUrlHandlers(WebView container) {
 		container.setWebViewClient(new UrlHandler(this, settings, fairvoiceLoginCoordinator));
+	}
+
+	void onPushPageStarted(WebView view, String url) {
+		if (pushRegistration != null) { pushRegistration.pageStarted(view, url); }
 	}
 
 	private void toast(String message) {

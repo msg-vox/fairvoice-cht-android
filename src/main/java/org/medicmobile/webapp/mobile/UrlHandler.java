@@ -252,6 +252,7 @@ public class UrlHandler extends WebViewClient {
 	 * 	login again.
 	 */
 	@Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
+		parentActivity.onPushPageStarted(view, url);
 		if (settings instanceof RoutedSettingsStore) {
 			parentActivity.setNativeBridgeEnabled(isAppOrigin(url == null ? null : Uri.parse(url)));
 		}
