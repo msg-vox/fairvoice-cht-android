@@ -8,14 +8,14 @@ import com.google.gms.googleservices.GoogleServicesTask
 buildscript {
   repositories {
     mavenCentral()
-    maven { url 'https://jitpack.io' }
-    maven { url 'https://plugins.gradle.org/m2/' }
+    maven { url = 'https://jitpack.io' }
+    maven { url = 'https://plugins.gradle.org/m2/' }
     google()
   }
   dependencies {
     classpath 'com.android.tools.build:gradle:9.5.1'
     classpath 'com.google.gms:google-services:4.4.4'
-    classpath 'com.github.spotbugs.snom:spotbugs-gradle-plugin:6.1.13'
+    classpath 'com.github.spotbugs.snom:spotbugs-gradle-plugin:6.5.13'
   }
 }
 
@@ -41,23 +41,21 @@ tasks.withType(GoogleServicesTask).configureEach {
 }
 
 // enable verbose lint warnings
-gradle.projectsEvaluated {
-  tasks.withType(JavaCompile) {
-    options.compilerArgs << '-Xlint:deprecation'
-  }
+tasks.withType(JavaCompile).configureEach {
+  options.compilerArgs.add('-Xlint:deprecation')
 }
 
-task checkstyle(type: Checkstyle) {
-  description 'Check code standard'
-  group 'verification'
-  configFile file('config/checkstyle.xml')
+tasks.register('checkstyle', Checkstyle) {
+  description = 'Check code standard'
+  group = 'verification'
+  configFile = file('config/checkstyle.xml')
   source 'src'
   classpath = files()
   ignoreFailures = false
   exclude 'test/bash/bats/**'
 }
 
-task pmd(type: Pmd) {
+tasks.register('pmd', Pmd) {
   ruleSetFiles = files('config/pmd.xml')
   ruleSets = []
   ignoreFailures = false
@@ -65,15 +63,11 @@ task pmd(type: Pmd) {
   exclude '**/**.png'
   exclude '**/**.mp3'
   exclude 'test/bash/bats/**'
-  dependencies {
-    pmd 'net.sourceforge.pmd:pmd-cli:7.1.0'
-    pmd 'net.sourceforge.pmd:pmd-ant:7.1.0'
-    pmd 'net.sourceforge.pmd:pmd-java:7.1.0'
-    pmd 'net.sourceforge.pmd:pmd-xml:7.1.0'
-  }
 }
 
 spotbugs {
+  // Keep the analyzer version used before the Android DSL migration.
+  toolVersion = '4.8.6'
   ignoreFailures = false
   showStackTraces = true
   showProgress = true
@@ -88,11 +82,8 @@ spotbugs {
 
 repositories {
   mavenCentral()
-  maven { url 'https://jitpack.io' }
+  maven { url = 'https://jitpack.io' }
   google()
-  flatDir {
-    dirs 'libs'
-  }
 }
 
 def getVersionCode = {
@@ -142,8 +133,8 @@ android {
     androidTestFairvoiceDebug.assets.srcDir "src/test/resources"
   }
 
-  compileSdk 36
-  packagingOptions {
+  compileSdk = 36
+  packaging {
     resources {
       excludes += ['META-INF/LICENSE', 'META-INF/NOTICE']
     }
@@ -155,17 +146,20 @@ android {
 
   defaultConfig {
     //noinspection OldTargetApi
-    targetSdkVersion 36
-    minSdkVersion 24 // Android 7.0
-    versionCode getVersionCode()
-    versionName getVersionName()
+    targetSdk = 36
+    minSdk = 24 // Android 7.0
+    versionCode = getVersionCode()
+    versionName = getVersionName()
     //For espresso tests
-    testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     // Test user credentials
     buildConfigField "String", "TEST_USERNAME", "\"${System.env.ANDROID_TEST_USERNAME}\""
     buildConfigField "String", "TEST_PASSWORD", "\"${System.env.ANDROID_TEST_PASSWORD}\""
 
     buildConfigField "boolean", "IS_TRAINING_APP", 'false'
+
+    buildConfigField "String",  "LOG_TAG", '"Fairvoice"'
+    buildConfigField "Long",    "TTL_LAST_URL", '24l * 60 * 60 * 1000'  // 24 hs max time last URL loaded is remembered
 
     if (System.env.ANDROID_TEST_URL) {
       buildConfigField "String", "SERVER_URL", "\"${System.env.ANDROID_TEST_URL}\""
@@ -175,60 +169,42 @@ android {
   }
 
   compileOptions {
-    sourceCompatibility JavaVersion.VERSION_17
-    targetCompatibility JavaVersion.VERSION_17
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
     // Flag to enable support for the new language APIs
-    coreLibraryDesugaringEnabled true
-  }
-
-  applicationVariants.all { variant ->
-    if (variant.buildType.name == 'release') {
-      variant.preBuildProvider.configure {
-        dependsOn validateReleaseVersion
-      }
-    }
-
-    buildConfigField "String",  "LOG_TAG", '"Fairvoice"'
-    buildConfigField "Long",    "TTL_LAST_URL", '24l * 60 * 60 * 1000'  // 24 hs max time last URL loaded is remembered
-
-    // Every APK requires a unique version code.
-    // So when compiling multiple APKS for the different ABIs, use the first digit
-    variant.outputs.each { output ->
-      //      def versionAugmentation = (output.getFilter(com.android.build.OutputFile.ABI) == 'arm64-v8a') ? 1 : 0
-      output.versionCodeOverride = variant.versionCode
-    }
+    coreLibraryDesugaringEnabled = true
   }
 
   signingConfigs {
     release {
-      storeFile file(System.env.ANDROID_KEYSTORE_PATH ?: signingConfigs.debug.storeFile)
-      storePassword System.env.ANDROID_KEYSTORE_PASSWORD ?: signingConfigs.debug.storePassword
-      keyAlias System.env.ANDROID_KEY_ALIAS ?: signingConfigs.debug.keyAlias
-      keyPassword System.env.ANDROID_KEY_PASSWORD ?: signingConfigs.debug.keyPassword
+      storeFile = file(System.env.ANDROID_KEYSTORE_PATH ?: signingConfigs.debug.storeFile)
+      storePassword = System.env.ANDROID_KEYSTORE_PASSWORD ?: signingConfigs.debug.storePassword
+      keyAlias = System.env.ANDROID_KEY_ALIAS ?: signingConfigs.debug.keyAlias
+      keyPassword = System.env.ANDROID_KEY_PASSWORD ?: signingConfigs.debug.keyPassword
     }
   }
 
   buildTypes {
     release {
-      minifyEnabled true
+      minifyEnabled = true
       proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
-      shrinkResources true
-      signingConfig signingConfigs.release
+      shrinkResources = true
+      signingConfig = signingConfigs.release
     }
     debug {
       isDefault = true
-      enableUnitTestCoverage true
-      enableAndroidTestCoverage true
+      enableUnitTestCoverage = true
+      enableAndroidTestCoverage = true
     }
     staging {
       initWith release
-      applicationIdSuffix '.staging'
+      applicationIdSuffix = '.staging'
       matchingFallbacks = ['release']
     }
   }
 
   buildFeatures {
-    buildConfig true
+    buildConfig = true
   }
 
   lint {
@@ -238,14 +214,14 @@ android {
     disable 'MissingTranslation'
     disable 'StringFormatCount'
 
-    warningsAsErrors true
+    warningsAsErrors = true
 
-    xmlReport false
+    xmlReport = false
 
     if (System.env.CI == 'true') {
-      abortOnError true
-      htmlReport false
-      textReport true
+      abortOnError = true
+      htmlReport = false
+      textReport = true
     }
   }
 
@@ -257,7 +233,7 @@ android {
 
   flavorDimensions 'brand'
 
-  namespace 'org.medicmobile.webapp.mobile'
+  namespace = 'org.medicmobile.webapp.mobile'
   productFlavors {
     fairvoice {
       isDefault = true
@@ -268,12 +244,16 @@ android {
 
   splits {
     abi {
-      enable false
+      enable = false
     }
   }
 }
 
 dependencies {
+  pmd 'net.sourceforge.pmd:pmd-cli:7.1.0'
+  pmd 'net.sourceforge.pmd:pmd-ant:7.1.0'
+  pmd 'net.sourceforge.pmd:pmd-java:7.1.0'
+  pmd 'net.sourceforge.pmd:pmd-xml:7.1.0'
   implementation fileTree(dir: 'libs', include: ['*.jar'])
   implementation platform('org.jetbrains.kotlin:kotlin-bom:1.9.24')
   implementation 'androidx.browser:browser:1.8.0'
@@ -360,4 +340,8 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
   if (variant.buildType == 'debug') {
     tasks.named('verifyDebugLocationManifests').configure { dependsOn verifyVariant }
   }
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType('release')) { variant ->
+  variant.lifecycleTasks.registerPreBuild(validateReleaseVersion)
 }
