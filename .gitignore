@@ -25,3 +25,4 @@ fastlane/*
 
 OTHER_PROJECTS/
 fairvoice/release/
+fairvoice/staging/
