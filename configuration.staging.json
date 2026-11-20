@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "manual": "manual",
+  "backends": [
+    {
+      "id": "staging",
+      "origin": "https://cht-staging.fairvoice.net",
+      "loginPath": "/medic/login",
+      "provider": "Fairvoice SMS",
+      "authOrigin": "https://auth.fairvoice.net",
+      "smsOrigin": "https://users.fairvoice.net/sms-idp/"
+    }
+  ],
+  "routes": [
+    {
+      "callingCode": "44",
+      "backend": "staging"
+    },
+    {
+      "callingCode": "33",
+      "backend": "staging"
+    }
+  ]
+}
