@@ -52,7 +52,8 @@ public class FairvoiceMessagingService extends FirebaseMessagingService {
 				!= PackageManager.PERMISSION_GRANTED) {
 			return;
 		}
-		if (!manager.areNotificationsEnabled() || !taps.issue(detail, System.currentTimeMillis())) { return; }
+		long issuedAt = System.currentTimeMillis();
+		if (!manager.areNotificationsEnabled() || !taps.issue(detail, issuedAt)) { return; }
 
 		String conversation = new Uri.Builder()
 			.appendPath(detail.optString("recipient_binding"))
@@ -67,7 +68,10 @@ public class FairvoiceMessagingService extends FirebaseMessagingService {
 		NotificationCompat.Builder publicVersion = notification(context)
 			.setContentTitle(context.getString(R.string.incoming_message_public))
 			.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
-		manager.notify(NOTIFICATION_TAG_PREFIX + conversation, 0, notification(context)
+		String tag = NOTIFICATION_TAG_PREFIX + conversation;
+		FairvoiceNotificationExpiry.schedule(context, tag, issuedAt + FairvoiceNotificationTaps.LIFETIME_MS);
+		manager.notify(tag, 0, notification(context)
+			.setWhen(issuedAt)
 			.setContentTitle(context.getString(R.string.incoming_message_from, sender))
 			.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
 			.setPublicVersion(publicVersion.build())

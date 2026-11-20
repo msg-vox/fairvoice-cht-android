@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import android.Manifest;
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -41,6 +42,8 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ServiceController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowAlarmManager;
+import org.robolectric.shadows.ShadowAlarmManager.ScheduledAlarm;
 import org.robolectric.shadows.ShadowLog;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -77,6 +80,38 @@ public class FairvoiceMessagingServiceTest {
 	@Config(sdk = Build.VERSION_CODES.N)
 	public void startsBeforeNotificationChannelsAreSupported() {
 		assertNotNull(service);
+	}
+
+	@Test
+	@Config(sdk = {Build.VERSION_CODES.N, Build.VERSION_CODES.N_MR1})
+	@SuppressWarnings("deprecation") // Access the previously dispatched alarm PendingIntent.
+	public void expiresAndroidSevenAlertsWithoutDismissingReplacementsEarly() throws Exception {
+		configureAssociation();
+		ShadowAlarmManager alarms = Shadows.shadowOf(service.getSystemService(AlarmManager.class));
+		deliver(message(ALICE, "Alice Doe", BINDING));
+		ScheduledAlarm original = alarms.peekNextScheduledAlarm();
+		assertNotNull(original);
+		assertTrue(original.isAllowWhileIdle());
+		assertEquals(alert("New message from Alice Doe").getNotification().when + FairvoiceNotificationTaps.LIFETIME_MS,
+			original.getTriggerAtMs());
+
+		deliver(message(ALICE, "Alice Doe", BINDING));
+		ScheduledAlarm replacement = alarms.peekNextScheduledAlarm();
+		assertEquals(1, alarms.getScheduledAlarms().size());
+		deliver(message(BOB, "Bob", BINDING));
+
+		original.operation.send();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertEquals(2, notifications().getActiveNotifications().length);
+
+		StatusBarNotification active = alert("New message from Alice Doe");
+		Notification expired = active.getNotification();
+		expired.when = System.currentTimeMillis() - FairvoiceNotificationTaps.LIFETIME_MS;
+		notifications().notify(active.getTag(), active.getId(), expired);
+		alarms.fireAlarm(replacement);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertEquals(1, notifications().getActiveNotifications().length);
+		assertNotNull(alert("New message from Bob"));
 	}
 
 	@Test
