@@ -152,7 +152,7 @@ final class FairvoicePushRegistration {
 		boolean sameDeployment = !deployment.isEmpty() && deployment.equals(originOf(url));
 		signInPage = (sameDeployment && login) || (!sameDeployment && isSelectedAuthenticationOrigin(url));
 		trustedPage = sameDeployment && !signInPage;
-		if (!sameDeployment && !signInPage) { clearAssociation(); }
+		if (sameDeployment ? login : !signInPage) { clearAssociation(); }
 	}
 
 	private boolean isSelectedAuthenticationOrigin(String url) {

@@ -184,6 +184,27 @@ public class FairvoiceMessagingServiceTest {
 
 	@Test
 	@Config(sdk = Build.VERSION_CODES.O)
+	public void clearsAlertsOnChtSignInAndRejectsOldBindingAfterRecreation() throws Exception {
+		String origin = configureAssociation().getAppUrl();
+		deliver(message(ALICE, "Alice Doe", BINDING));
+		assertEquals(1, notifications().getActiveNotifications().length);
+
+		FairvoicePushRegistration registration = FairvoicePushRegistration.in(service);
+		WebView browser = mock(WebView.class);
+		try (MockedStatic<WebViewFeature> feature = mockStatic(WebViewFeature.class)) {
+			registration.attach(browser, origin);
+			registration.pageStarted(browser, origin + "/medic/login");
+			assertEquals(0, notifications().getActiveNotifications().length);
+			registration.detach(browser);
+		}
+
+		ReflectionHelpers.setStaticField(FairvoicePushRegistration.class, "instance", null);
+		deliver(message(BOB, "Bob", BINDING));
+		assertEquals(0, notifications().getActiveNotifications().length);
+	}
+
+	@Test
+	@Config(sdk = Build.VERSION_CODES.O)
 	public void rejectsPreviousBindingAndPreviousDeployment() throws Exception {
 		RoutedSettingsStore settings = configureAssociation();
 		deliver(message(ALICE, "Alice Doe", "previous-binding"));

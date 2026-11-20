@@ -205,7 +205,7 @@ public class FairvoicePushRegistrationTest {
 	}
 
 	@Test
-	public void coldTapWaitsThroughLoginAndRecreationAndWarmTapUsesCurrentDocument() throws JSONException {
+	public void coldTapWaitsThroughRecreationAndWarmTapUsesCurrentDocument() throws JSONException {
 		registerAlice();
 		Intent coldTap = issueTap("cold");
 		registration = new FairvoicePushRegistration(context, PREFS);
@@ -216,7 +216,6 @@ public class FairvoicePushRegistrationTest {
 			feature.when(() -> WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)).thenReturn(true);
 			registration.attach(browser, ORIGIN);
 			assertTrue(registration.handleNotificationTap(coldTap));
-			registration.pageStarted(browser, ORIGIN + "/medic/login");
 			registration.resume(browser, name -> {});
 			assertTrue(replies.isEmpty());
 
