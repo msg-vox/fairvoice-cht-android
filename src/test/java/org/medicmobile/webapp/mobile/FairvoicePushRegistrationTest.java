@@ -4,21 +4,32 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.content.Context;
 import android.os.Looper;
+import android.webkit.WebView;
+
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.MockedStatic;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
 import java.time.Duration;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -144,6 +155,52 @@ public class FairvoicePushRegistrationTest {
 		replies.clear();
 		start(BOB);
 		assertEquals(3, body(request("register")).getLong("generation"));
+	}
+
+	@Test
+	public void foregroundAlertsOnceAndWaitsForCurrentPageReadiness() throws JSONException {
+		WebView browser = mock(WebView.class);
+		when(browser.isShown()).thenReturn(true);
+		try (MockedStatic<WebViewFeature> feature = mockStatic(WebViewFeature.class);
+			MockedStatic<WebViewCompat> compat = mockStatic(WebViewCompat.class)) {
+			feature.when(() -> WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)).thenReturn(true);
+			registration.attach(browser, ORIGIN);
+			registration.pageStarted(browser, ORIGIN);
+			registerAlice();
+			List<String> banners = new ArrayList<>();
+			registration.resume(browser, banners::add);
+
+			Map<String, String> data = Map.of("version", "1", "event", "data_message", "recipient_binding", BINDING,
+				"message_id", "data-message:550e8400-e29b-41d4-a716-446655440000",
+				"sender_account_id", BOB, "sender_display_name", "Bob");
+			long sent = System.currentTimeMillis();
+			registration.receiveMessage(data, sent, 60);
+			registration.receiveMessage(data, sent, 60);
+			shadowOf(Looper.getMainLooper()).idle();
+			assertEquals(List.of("Bob"), banners);
+			assertTrue(replies.isEmpty());
+
+			JSONObject ready = new JSONObject().put("type", "ready").put("version", "1").put("account_id", ALICE);
+			registration.handleMessage(ready.put("recipient_binding", "old-binding"), replies::add);
+			assertTrue(replies.isEmpty());
+			registration.handleMessage(ready.put("recipient_binding", BINDING), replies::add);
+			JSONObject receipt = replies.remove();
+			assertEquals("received", receipt.getString("type"));
+			String deliveryId = receipt.getJSONObject("detail").getString("delivery_id");
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5));
+			assertEquals(deliveryId, replies.remove().getJSONObject("detail").getString("delivery_id"));
+
+			registration.handleMessage(new JSONObject().put("type", "acknowledge").put("account_id", ALICE)
+				.put("recipient_binding", BINDING).put("delivery_id", deliveryId).put("status", "handled"), replies::add);
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5));
+			assertTrue(replies.isEmpty());
+
+			registration.pause(browser);
+			registration.receiveMessage(data, sent, 60);
+			shadowOf(Looper.getMainLooper()).idle();
+			assertEquals(2, banners.size()); // One presentation and one dismissal.
+			assertTrue(replies.isEmpty());
+		}
 	}
 
 	@Test

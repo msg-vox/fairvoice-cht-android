@@ -30,6 +30,7 @@ import android.webkit.GeolocationPermissions;
 import android.webkit.CookieManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.widget.TextView;
 
 import java.util.Map;
 import java.lang.reflect.Method;
@@ -385,6 +386,27 @@ public class EmbeddedBrowserActivityTest {
 				});
 		}
 	}
+	@Test
+	public void incomingMessageBannerDoesNotTakeFocusOrNavigate() {
+		scenarioRule.getScenario().onActivity(activity -> {
+			WebView webView = activity.findViewById(R.id.wbvMain);
+			String route = "https://fairvoice.example/medic/#/reports/add";
+			webView.loadUrl(route);
+			View focused = activity.getCurrentFocus();
+
+			activity.showIncomingMessage("Alice");
+
+			TextView banner = activity.findViewById(R.id.incomingMessageBanner);
+			assertEquals(View.VISIBLE, banner.getVisibility());
+			assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, banner.getAccessibilityLiveRegion());
+			assertEquals("New message from Alice", banner.getText().toString());
+			assertFalse(banner.isFocusable());
+			assertFalse(banner.isClickable());
+			assertEquals(focused, activity.getCurrentFocus());
+			assertEquals(route, shadowOf(webView).getLastLoadedUrl());
+		});
+	}
+
 	@Test
 	public void freshInstallShowsPhoneEntryOnlyWhenRoutingIsConfigured() {
 		scenarioRule.getScenario().onActivity(activity ->

@@ -28,8 +28,9 @@ public class FairvoiceMessagingService extends FirebaseMessagingService {
 	@Override
 	public void onMessageReceived(@NonNull RemoteMessage message) {
 		trace(this, "Received an FCM message");
-		if (!FairvoicePushRegistration.in(this).matchesBinding(message.getData().get("recipient_binding"))) { return; }
-		trace(this, "FCM message matches the active registration");
+		FairvoicePushRegistration registration = FairvoicePushRegistration.in(this);
+		if (!registration.matchesBinding(message.getData().get("recipient_binding"))) { return; }
+		registration.receiveMessage(message.getData(), message.getSentTime(), message.getTtl());
 	}
 
 	@Override

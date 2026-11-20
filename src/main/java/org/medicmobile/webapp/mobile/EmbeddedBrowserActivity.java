@@ -21,9 +21,11 @@ import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.BidiFormatter;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.accessibility.AccessibilityManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
@@ -31,6 +33,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -56,6 +59,9 @@ public class EmbeddedBrowserActivity extends Activity {
 	private FairvoicePhoneNumberFlow fairvoicePhoneNumberFlow;
 	private FairvoiceSmsRetriever fairvoiceSmsRetriever;
 	private FairvoicePushRegistration pushRegistration;
+	private boolean resumed;
+	private TextView incomingMessageBanner;
+	private final Runnable hideIncomingMessage = () -> incomingMessageBanner.setVisibility(View.GONE);
 	private boolean javascriptInterfaceEnabled;
 	private boolean isMigrationRunning = false;
 
@@ -121,7 +127,7 @@ public class EmbeddedBrowserActivity extends Activity {
 				settings = fairvoiceLoginCoordinator.settings();
 				appUrl = settings.getAppUrl();
 				if (container != null) {
-					pushRegistration.attach(container, appUrl);
+					attachPushRegistration();
 					enableUrlHandlers(container);
 				}
 				setNativeBridgeEnabled(container != null && LoginRouting.hasOrigin(container.getUrl(), appUrl));
@@ -129,6 +135,7 @@ public class EmbeddedBrowserActivity extends Activity {
 		}
 
 		setContentView(R.layout.main);
+		incomingMessageBanner = findViewById(R.id.incomingMessageBanner);
 		View webviewContainer = findViewById(R.id.lytWebView);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
 			ViewCompat.requestApplyInsets(webviewContainer.getRootView());
@@ -168,7 +175,7 @@ public class EmbeddedBrowserActivity extends Activity {
 		enableStorage(container);
 
 		pushRegistration = FairvoicePushRegistration.in(this);
-		pushRegistration.attach(container, appUrl);
+		attachPushRegistration();
 		enableUrlHandlers(container);
 
 		if (settings.allowsConfiguration()) {
@@ -230,7 +237,21 @@ public class EmbeddedBrowserActivity extends Activity {
 	@Override
 	protected void onResume() {
 		super.onResume();
-		if (pushRegistration != null) { pushRegistration.resume(container); }
+		resumed = true;
+		if (pushRegistration != null) { pushRegistration.resume(container, this::showIncomingMessage); }
+	}
+
+	@Override
+	protected void onPause() {
+		resumed = false;
+		if (pushRegistration != null) { pushRegistration.pause(container); }
+		super.onPause();
+	}
+
+	@Override
+	public void onWindowFocusChanged(boolean hasFocus) {
+		super.onWindowFocusChanged(hasFocus);
+		if (hasFocus && pushRegistration != null) { pushRegistration.windowVisible(container); }
 	}
 
 	@Override
@@ -501,6 +522,28 @@ public class EmbeddedBrowserActivity extends Activity {
 
 	void onPushPageStarted(WebView view, String url) {
 		if (pushRegistration != null) { pushRegistration.pageStarted(view, url); }
+	}
+
+	private void attachPushRegistration() {
+		pushRegistration.attach(container, appUrl);
+		if (resumed) { pushRegistration.resume(container, this::showIncomingMessage); }
+	}
+
+	void showIncomingMessage(String sender) {
+		incomingMessageBanner.removeCallbacks(hideIncomingMessage);
+		if (sender == null) {
+			hideIncomingMessage.run();
+			return;
+		}
+		String name = BidiFormatter.getInstance().unicodeWrap(sender.trim().replaceAll("\\s+", " "));
+		incomingMessageBanner.setVisibility(View.VISIBLE);
+		incomingMessageBanner.setText(getString(R.string.incoming_message_from, name));
+		int duration = 5_000;
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+			duration = getSystemService(AccessibilityManager.class)
+				.getRecommendedTimeoutMillis(duration, AccessibilityManager.FLAG_CONTENT_TEXT);
+		}
+		incomingMessageBanner.postDelayed(hideIncomingMessage, duration);
 	}
 
 	private void toast(String message) {

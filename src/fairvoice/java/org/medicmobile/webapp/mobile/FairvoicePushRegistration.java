@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.service.notification.StatusBarNotification;
+import android.view.View;
 import android.webkit.WebView;
 
 import androidx.webkit.WebViewCompat;
@@ -22,7 +23,11 @@ import org.json.JSONObject;
 
 import java.security.SecureRandom;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -45,6 +50,7 @@ final class FairvoicePushRegistration {
 	private static final long MAX_GENERATION = 9007199254740991L;
 	private static final long REQUEST_TIMEOUT_MS = 10_000;
 	private static final long MAX_RETRY_MS = 60_000;
+	private static final long RECEIPT_RETRY_MS = 5_000;
 	private static final char[] HEX = "0123456789abcdef".toCharArray();
 	private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -61,9 +67,12 @@ final class FairvoicePushRegistration {
 
 	private final Context context;
 	private final SharedPreferences store;
+	private final FairvoiceForegroundMessages foreground;
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final Runnable retry = this::retryRegistration;
 	private final Runnable timeout = this::requestTimedOut;
+	private final Runnable retryReceipts = this::retryReceipts;
+	private final Set<String> dispatchedReceipts = new HashSet<>();
 	private volatile boolean storageFailed;
 	private WebView view;
 	private boolean listenerInstalled;
@@ -74,6 +83,9 @@ final class FairvoicePushRegistration {
 	private long tokenRevision;
 	private boolean tokenReadPending;
 	private Consumer<JSONObject> reply;
+	private Consumer<String> banner;
+	private boolean receiptReady;
+	private boolean receiptRetryScheduled;
 	private Request request;
 	private long retryMs = 1_000;
 
@@ -81,6 +93,7 @@ final class FairvoicePushRegistration {
 		this.context = context;
 		// The application excludes shared preferences from cloud backup and device transfer.
 		store = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE);
+		foreground = new FairvoiceForegroundMessages(context, preferencesName + "-foreground");
 	}
 
 	void attach(WebView browser, String url) {
@@ -114,6 +127,7 @@ final class FairvoicePushRegistration {
 
 	void detach(WebView browser) {
 		if (browser != view) { return; }
+		pause(browser);
 		if (listenerInstalled) {
 			if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
 				WebViewCompat.removeWebMessageListener(browser, BRIDGE);
@@ -134,8 +148,40 @@ final class FairvoicePushRegistration {
 		if (!trustedPage) { clearAssociation(); }
 	}
 
-	void resume(WebView browser) {
-		if (browser == view && reply != null) { retryRegistration(); }
+	void resume(WebView browser, Consumer<String> presenter) {
+		if (browser != view || browser == null) { return; }
+		banner = presenter;
+		if (reply != null) { retryRegistration(); }
+		flushReceipts();
+	}
+
+	void pause(WebView browser) {
+		if (browser != view) { return; }
+		if (banner != null) { banner.accept(null); }
+		banner = null;
+		cancelReceiptRetry();
+		dispatchedReceipts.clear();
+	}
+
+	void windowVisible(WebView browser) {
+		if (browser == view) { flushReceipts(); }
+	}
+
+	void receiveMessage(Map<String, String> data, long sentAt, int ttl) {
+		main.post(() -> {
+			String binding = data.get(BINDING);
+			if (!isForeground() || !matchesBinding(binding)) { return; }
+			String sender = foreground.record(data, binding, sentAt, ttl, System.currentTimeMillis());
+			if (sender != null) {
+				banner.accept(sender);
+				flushReceipts();
+			}
+		});
+	}
+
+	private boolean isForeground() {
+		return banner != null && trustedPage && listenerInstalled && view != null
+			&& view.isShown() && view.getWindowVisibility() == View.VISIBLE;
 	}
 
 	void selectDeployment(String origin) {
@@ -172,9 +218,70 @@ final class FairvoicePushRegistration {
 			case "result":
 				handleResult(message);
 				break;
+			case "ready":
+				readyForReceipts(message);
+				break;
+			case "acknowledge":
+				acknowledgeReceipt(message);
+				break;
 			default:
 				break;
 		}
+	}
+
+	private void readyForReceipts(JSONObject message) {
+		if (!"1".equals(message.optString("version")) || !isCurrentReceiptSession(message)) { return; }
+		receiptReady = true;
+		flushReceipts();
+	}
+
+	private boolean isCurrentReceiptSession(JSONObject message) {
+		return account != null && account.equals(message.optString(ACCOUNT)) && matchesBinding(message.optString(BINDING));
+	}
+
+	private void acknowledgeReceipt(JSONObject message) {
+		if (!receiptReady || !isCurrentReceiptSession(message)) { return; }
+		String deliveryId = message.optString("delivery_id");
+		if (foreground.acknowledge(message.optString(BINDING), deliveryId,
+			message.optString("status"), System.currentTimeMillis())) {
+			dispatchedReceipts.remove(deliveryId);
+		}
+		flushReceipts();
+	}
+
+	private void flushReceipts() {
+		String binding = store.getString(BINDING, "");
+		if (!isForeground() || !receiptReady || reply == null || !matchesBinding(binding)) { return; }
+		List<JSONObject> pending = foreground.pending(binding, System.currentTimeMillis());
+		for (JSONObject detail : pending) {
+			if (dispatchedReceipts.add(detail.optString("delivery_id"))) {
+				reply.accept(json("type", "received", "detail", detail));
+			}
+		}
+		if (pending.isEmpty()) {
+			cancelReceiptRetry();
+			dispatchedReceipts.clear();
+		} else if (!receiptRetryScheduled) {
+			receiptRetryScheduled = true;
+			main.postDelayed(retryReceipts, RECEIPT_RETRY_MS);
+		}
+	}
+
+	private void retryReceipts() {
+		receiptRetryScheduled = false;
+		dispatchedReceipts.clear();
+		flushReceipts();
+	}
+
+	private void resetReceiptReadiness() {
+		receiptReady = false;
+		dispatchedReceipts.clear();
+		cancelReceiptRetry();
+	}
+
+	private void cancelReceiptRetry() {
+		main.removeCallbacks(retryReceipts);
+		receiptRetryScheduled = false;
 	}
 
 	private void openSession(String accountId, Consumer<JSONObject> sender) {
@@ -255,6 +362,7 @@ final class FairvoicePushRegistration {
 		}
 		boolean saved = save(withoutAssociation(store.edit()).putLong(GENERATION, generation + 1)
 			.putString(DEPLOYMENT, deployment).putString(ACCOUNT, account));
+		clearForegroundMessages();
 		publishRegistration();
 		return saved;
 	}
@@ -336,6 +444,7 @@ final class FairvoicePushRegistration {
 	}
 
 	private void closeDocument() {
+		resetReceiptReadiness();
 		clearRequest();
 		main.removeCallbacks(retry);
 		reply = null;
@@ -357,6 +466,7 @@ final class FairvoicePushRegistration {
 	}
 
 	private void clearAssociation() {
+		clearForegroundMessages();
 		if (!store.contains(ACCOUNT)) { return; }
 		save(withoutAssociation(store.edit()));
 		NotificationManager notifications = context.getSystemService(NotificationManager.class);
@@ -366,6 +476,12 @@ final class FairvoicePushRegistration {
 				notifications.cancel(tag, active.getId());
 			}
 		}
+	}
+
+	private void clearForegroundMessages() {
+		resetReceiptReadiness();
+		foreground.clear();
+		if (banner != null) { banner.accept(null); }
 	}
 
 	private static SharedPreferences.Editor withoutAssociation(SharedPreferences.Editor editor) {
