@@ -11,7 +11,7 @@ Set up staging with its own Android application ID, Firebase project, CHT deploy
 
 ## 1. Add the staging build
 
-The repo currently has the `fairvoice` flavor. In [build.gradle](build.gradle), add this after `release` inside `android.buildTypes`. It reuses the Fairvoice code, resources, and release settings.
+The `fairvoice` flavor and `staging` build type are already defined in [build.gradle](build.gradle). The staging build reuses the Fairvoice code, resources, and release settings.
 
 ```groovy
 staging {
@@ -21,7 +21,7 @@ staging {
 }
 ```
 
-Create `src/staging/res/values/strings.xml` with these overrides. Replace both example endpoints with your staging values. Make sure the routing file points to staging CHT and identity-provider services.
+Check `src/staging/res/values/strings.xml` for these overrides. The example below shows where the staging endpoints go. Make sure the routing file points to staging CHT and identity-provider services.
 
 ```xml
 <resources>
@@ -35,9 +35,47 @@ Create `src/staging/res/values/strings.xml` with these overrides. Replace both e
 
 ## 2. Set up Firebase
 
-1. In the [Firebase console](https://console.firebase.google.com/), create a staging project and keep the existing production project for production. In each project's **Project settings → Your apps**, register the Android app with the exact application ID from the table. [Firebase Android setup](https://firebase.google.com/docs/android/setup)
-2. Download each app's `google-services.json`. Put production in `src/fairvoice/google-services.json` and staging in `src/fairvoiceStaging/google-services.json`. Update any build jobs that supply these files so each uses the matching path. The repo ignores these files, so provide them separately on each build machine. [Google Services plugin](https://firebase.google.com/docs/android/google-services-plugin-and-file)
-3. In the staging project's **Project settings → Cloud Messaging**, check that the **Firebase Cloud Messaging API (V1)** is enabled. In the associated Google Cloud project's **IAM**, grant the staging CHT runtime identity **Firebase Cloud Messaging API Admin**. Configure staging CHT with the staging project ID and Application Default Credentials. Keep the runtime credentials on the server. [FCM HTTP v1 setup](https://firebase.google.com/docs/cloud-messaging/send/v1-api)
+### 2.1 Create the staging project and register the Android app
+
+1. Open the [Firebase console](https://console.firebase.google.com/) and create a project for **Fairvoice Staging**. Keep using the existing Firebase project for production. Google Analytics is optional for this setup.
+2. In the staging project, open **Project settings → General**. Copy the **Project ID** for the staging CHT configuration.
+3. Under **Your apps**, choose **Add app → Android**. Enter `com.msgvox.mobile.fairvoice.staging` in **Android package name**, then select **Register app**. The app nickname is optional. You can leave the SHA-1 field blank for Cloud Messaging.
+4. Select **Download google-services.json**. To download it again later, select the registered Android app under **Project settings → General → Your apps**. For production, download the file from the existing project's Android app registered as `com.msgvox.mobile.fairvoice`.
+
+The repository already applies the Google Services Gradle plugin and includes the Firebase Messaging SDK. [Firebase Android setup](https://firebase.google.com/docs/android/setup)
+
+### 2.2 Put each Firebase configuration in its Gradle directory
+
+Use these paths relative to the repository root, alongside the root `build.gradle`:
+
+| Build variant | Firebase project | File path |
+| --- | --- | --- |
+| `fairvoiceStaging` | Staging | `src/fairvoiceStaging/google-services.json` |
+| `fairvoiceRelease` | Production | `src/fairvoice/release/google-services.json` |
+
+In Android Studio, open the **Project** tool window and select **Project** from its view dropdown. Right-click `src`, choose **New → Directory**, and enter `fairvoiceStaging` if the folder is missing. Copy the staging download directly into that folder. For production, create `release` under `src/fairvoice` and copy the production download there. The staging strings in `src/staging/res/values/strings.xml` belong to the build type. The staging JSON belongs to the combined flavor and build type. [Android Studio source sets](https://developer.android.com/build/build-variants#sourcesets)
+
+If you already have production JSON at `src/fairvoice/google-services.json`, move it to `src/fairvoice/release/google-services.json`. The Google Services plugin checks that flavor-wide path before `src/fairvoiceStaging/`, so leaving a copy there can make staging pick up the production file. If you also build `fairvoiceDebug`, supply its Firebase config at `src/fairvoice/debug/google-services.json`. The repository ignores these JSON files. Update any CI jobs that supply them to use the same paths. [Google Services config files](https://firebase.google.com/docs/android/google-services-plugin-and-file)
+
+### 2.3 Verify the Android configuration
+
+From the repository root, run the staging check. Run the release check as well if you have the production file locally.
+
+```sh
+./gradlew processFairvoiceStagingGoogleServices --rerun-tasks --info
+./gradlew processFairvoiceReleaseGoogleServices --rerun-tasks --info
+```
+
+Check that each task succeeds and that its `Parsing json file` line shows the path in the table. If Gradle reports **No matching client found for package name**, check the path Gradle selected and confirm the JSON contains a client with the variant's exact application ID. Check `project_info.project_id` in each download to confirm it came from the intended Firebase project. [Google Services plugin troubleshooting](https://firebase.google.com/docs/android/google-services-plugin-and-file)
+
+### 2.4 Connect staging CHT to Firebase Cloud Messaging
+
+1. In the staging Firebase project, open **Project settings → Cloud Messaging** and confirm **Firebase Cloud Messaging API (V1)** is enabled. If needed, enable it for the staging project in Google Cloud Console.
+2. In the staging Google Cloud project's **IAM** page, grant **Firebase Cloud Messaging API Admin** to the service account used by the staging CHT runtime.
+3. Configure staging CHT to send FCM messages to the staging **Project ID** from step 2.1 and to authenticate with Application Default Credentials for that service account. Keep the runtime credentials on the server. The Android JSON config connects the app to Firebase, and the server credentials authorize CHT to send messages.
+4. Complete the emulator notification test in step 4 to verify delivery from staging CHT to the installed app.
+
+[FCM HTTP v1 setup](https://firebase.google.com/docs/cloud-messaging/send/v1-api)
 
 ## 3. Publish to Play internal testing
 
