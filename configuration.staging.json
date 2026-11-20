@@ -9,6 +9,11 @@
       "provider": "Fairvoice SMS",
       "authOrigin": "https://auth.fairvoice.net",
       "smsOrigin": "https://users.fairvoice.net/sms-idp/"
+    },
+    {
+      "id": "manual",
+      "origin": "https://playstore.fairvoice.net",
+      "loginPath": "/medic/login"
     }
   ],
   "routes": [
