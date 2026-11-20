@@ -72,10 +72,25 @@ Check that each task succeeds and that its `Parsing json file` line shows the pa
 
 1. In the staging Firebase project, open **Project settings → Cloud Messaging** and confirm **Firebase Cloud Messaging API (V1)** is enabled. If needed, enable it for the staging project in Google Cloud Console.
 2. In the staging Google Cloud project's **IAM** page, grant **Firebase Cloud Messaging API Admin** to the service account used by the staging CHT runtime.
-3. Configure staging CHT to send FCM messages to the staging **Project ID** from step 2.1 and to authenticate with Application Default Credentials for that service account. Keep the runtime credentials on the server. The Android JSON config connects the app to Firebase, and the server credentials authorize CHT to send messages.
+3. Configure the [staging CHT API runtime](#configure-the-staging-cht-api-runtime) with the Firebase project ID, credentials, and push worker settings.
 4. Complete the emulator notification test in step 4 to verify delivery from staging CHT to the installed app.
 
 [FCM HTTP v1 setup](https://firebase.google.com/docs/cloud-messaging/send/v1-api)
+
+#### Configure the staging CHT API runtime
+
+1. **Check the deployed Core build and pilot settings.** The staging API needs a Fairvoice CHT Core build that includes push registrations, the push queue, and FCM dispatch. In the staging CHT application settings, set `data_messaging.enabled` to `true` and put the staging pilot's place document IDs in `data_messaging.pilot_root_place_ids`. Use two accounts that can already exchange a CHT data message within that pilot. [Fairvoice Core dispatch notes](plans/fairvoice-cht-core-step-04-notes.md)
+2. **Give the API process Application Default Credentials (ADC).** If your hosting platform supplies ADC through an attached service account or workload identity, configure it to use the identity granted the role in step 2.4.2. If your deployment uses a credential file, mount it read-only as a server-side secret and set `GOOGLE_APPLICATION_CREDENTIALS` to its absolute path **inside the API container**, for example `/run/secrets/fairvoice-staging-fcm.json`. The API process must be able to read it. The Android `google-services.json` is the app's Firebase configuration. The server credential stays on the server. [FCM server authentication](https://firebase.google.com/docs/cloud-messaging/send/v1-api#authorize_http_v1_send_requests)
+3. **Get the initial queue position.** Using your staging CouchDB admin access, read the database info response for the dedicated messaging database by issuing `GET /<cht-database-name>-data-messaging` directly to CouchDB. If the main database is named `medic`, the path is `/medic-data-messaging`. Copy the full `update_seq` value from the response. This starts the first activation at the current position so earlier messages do not trigger notifications. On later restarts, keep the activation variable set and preserve the vault database. The saved checkpoint takes precedence. [Queue activation notes](plans/fairvoice-cht-core-step-03-notes.md#pilot-activation)
+4. **Set the staging API environment and redeploy.** Add these variables to the deployment configuration for the CHT API service. Replace the placeholders with the staging Firebase **Project ID** from step 2.1 and the exact CouchDB sequence from the preceding step. Use the same project ID as `project_info.project_id` in the staging Android JSON. If you use Docker Compose, put the variables under the API service's `environment:` or the `env_file` it loads, then recreate that service through your normal staging deployment. Set sending to `true` when the staging Android build is ready to test.
+
+   ```dotenv
+   DATA_MESSAGE_PUSH_FIREBASE_PROJECT_ID=<staging-firebase-project-id>
+   DATA_MESSAGE_PUSH_ACTIVATION_SEQUENCE=<staging-couchdb-update-seq>
+   DATA_MESSAGE_PUSH_SEND_ENABLED=true
+   ```
+
+5. **Send a new staging data message.** Sign in on the staging Android build and allow notifications so Core can register that installation and Android can display incoming alerts. Background the app, send a new CHT data message from the other pilot account, and tap the notification. If nothing arrives, check the staging API logs and confirm that the installation registered, the queue and dispatch variables reached the API process, and the runtime identity can authenticate to the matching Firebase project.
 
 ## 3. Publish to Play internal testing
 
