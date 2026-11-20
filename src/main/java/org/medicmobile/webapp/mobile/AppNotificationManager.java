@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.service.notification.StatusBarNotification;
 import android.text.TextUtils;
 
 import androidx.core.app.ActivityCompat;
@@ -97,8 +98,10 @@ public class AppNotificationManager {
 		log(context, "stopNotificationWorker() :: Stopped notification work manager");
 	}
 
-	void cancelAllNotifications() {
-		manager.cancelAll();
+	void cancelTaskNotifications() {
+		for (StatusBarNotification active : manager.getActiveNotifications()) {
+			if (active.getTag() == null) { manager.cancel(active.getId()); }
+		}
 	}
 
 	/**

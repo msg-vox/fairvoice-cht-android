@@ -359,7 +359,7 @@ public class EmbeddedBrowserActivity extends Activity {
 
 	private void initializeNotifications() {
 		AppNotificationManager appNotificationManager = new AppNotificationManager(this);
-		appNotificationManager.cancelAllNotifications();
+		appNotificationManager.cancelTaskNotifications();
 		if (!appNotificationManager.hasNotificationPermission()) {
 			appNotificationManager.requestNotificationPermission(this);
 			appNotificationManager.stopNotificationWorker();

@@ -58,7 +58,7 @@ public class AppNotificationManagerTest {
 		String jsData = "[" + getJSTaskNotificationString(taskDate, taskDate, taskDate) + "]";
 		appNotificationManager.showNotificationsFromJsArray(jsData);
 		assertEquals(2, shadowNotificationManager.getAllNotifications().size());
-		appNotificationManager.cancelAllNotifications();
+		appNotificationManager.cancelTaskNotifications();
 		assertEquals(0, shadowNotificationManager.getAllNotifications().size());
 
 		assertEquals(appDataStore.getLongBlocking(AppNotificationManager.LATEST_NOTIFICATION_TIMESTAMP_KEY, 99L), taskDate);
@@ -104,7 +104,7 @@ public class AppNotificationManagerTest {
 		appNotificationManager.showNotificationsFromJsArray(jsData);
 		assertEquals(2, shadowNotificationManager.getAllNotifications().size());
 
-		appNotificationManager.cancelAllNotifications();
+		appNotificationManager.cancelTaskNotifications();
 		//move 1 day
 		when(appNotificationManager.getStartOfDay()).thenReturn(startOfDay + DAY_IN_MILLIS);
 
@@ -120,7 +120,7 @@ public class AppNotificationManagerTest {
 		appNotificationManager.showNotificationsFromJsArray(jsData);
 		assertEquals(2, shadowNotificationManager.getAllNotifications().size());
 
-		appNotificationManager.cancelAllNotifications();
+		appNotificationManager.cancelTaskNotifications();
 		appNotificationManager.showNotificationsFromJsArray(jsData);
 		assertEquals(0, shadowNotificationManager.getAllNotifications().size());
 
@@ -146,7 +146,7 @@ public class AppNotificationManagerTest {
 					%s
 				]
 				""".formatted(startOfDay + 1000, startOfDay, startOfDay, jsData);
-		appNotificationManager.cancelAllNotifications();
+		appNotificationManager.cancelTaskNotifications();
 		appNotificationManager.showNotificationsFromJsArray(newNotificationData);
 		assertEquals(1, shadowNotificationManager.getAllNotifications().size());
 
@@ -233,7 +233,7 @@ public class AppNotificationManagerTest {
 				android.app.Notification notification = shadowNotificationManager.getAllNotifications().get(0);
 				assertEquals(store.getAppUrl() + "/#/tasks",
 					Shadows.shadowOf(notification.contentIntent).getSavedIntent().getDataString());
-				manager.cancelAllNotifications();
+				manager.cancelTaskNotifications();
 			}
 			assertEquals("https://configured.example", preferences.getString("app-url", null));
 			repository.verifyNoInteractions();

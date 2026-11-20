@@ -67,7 +67,7 @@ final class FairvoicePushRegistration {
 
 	private final Context context;
 	private final SharedPreferences store;
-	private final FairvoiceForegroundMessages foreground;
+	private final FairvoiceMessageJournal messages;
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final Runnable retry = this::retryRegistration;
 	private final Runnable timeout = this::requestTimedOut;
@@ -93,7 +93,7 @@ final class FairvoicePushRegistration {
 		this.context = context;
 		// The application excludes shared preferences from cloud backup and device transfer.
 		store = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE);
-		foreground = new FairvoiceForegroundMessages(context, preferencesName + "-foreground");
+		messages = new FairvoiceMessageJournal(context, preferencesName + "-foreground");
 	}
 
 	void attach(WebView browser, String url) {
@@ -170,11 +170,19 @@ final class FairvoicePushRegistration {
 	void receiveMessage(Map<String, String> data, long sentAt, int ttl) {
 		main.post(() -> {
 			String binding = data.get(BINDING);
-			if (!isForeground() || !matchesBinding(binding)) { return; }
-			String sender = foreground.record(data, binding, sentAt, ttl, System.currentTimeMillis());
-			if (sender != null) {
-				banner.accept(sender);
+			if (!matchesBinding(binding)) { return; }
+			boolean foreground = isForeground();
+			if (!foreground) {
+				String configuredOrigin = originOf(SettingsStore.in(context).getAppUrl());
+				if (configuredOrigin.isEmpty() || !configuredOrigin.equals(store.getString(DEPLOYMENT, ""))) { return; }
+			}
+			JSONObject detail = messages.record(data, binding, sentAt, ttl, System.currentTimeMillis(), foreground);
+			if (detail == null) { return; }
+			if (foreground) {
+				banner.accept(detail.optString("sender_display_name"));
 				flushReceipts();
+			} else {
+				FairvoiceMessagingService.showNotification(context, detail);
 			}
 		});
 	}
@@ -242,7 +250,7 @@ final class FairvoicePushRegistration {
 	private void acknowledgeReceipt(JSONObject message) {
 		if (!receiptReady || !isCurrentReceiptSession(message)) { return; }
 		String deliveryId = message.optString("delivery_id");
-		if (foreground.acknowledge(message.optString(BINDING), deliveryId,
+		if (messages.acknowledge(message.optString(BINDING), deliveryId,
 			message.optString("status"), System.currentTimeMillis())) {
 			dispatchedReceipts.remove(deliveryId);
 		}
@@ -252,7 +260,7 @@ final class FairvoicePushRegistration {
 	private void flushReceipts() {
 		String binding = store.getString(BINDING, "");
 		if (!isForeground() || !receiptReady || reply == null || !matchesBinding(binding)) { return; }
-		List<JSONObject> pending = foreground.pending(binding, System.currentTimeMillis());
+		List<JSONObject> pending = messages.pending(binding, System.currentTimeMillis());
 		for (JSONObject detail : pending) {
 			if (dispatchedReceipts.add(detail.optString("delivery_id"))) {
 				reply.accept(json("type", "received", "detail", detail));
@@ -362,7 +370,7 @@ final class FairvoicePushRegistration {
 		}
 		boolean saved = save(withoutAssociation(store.edit()).putLong(GENERATION, generation + 1)
 			.putString(DEPLOYMENT, deployment).putString(ACCOUNT, account));
-		clearForegroundMessages();
+		clearMessageAlerts();
 		publishRegistration();
 		return saved;
 	}
@@ -466,9 +474,14 @@ final class FairvoicePushRegistration {
 	}
 
 	private void clearAssociation() {
-		clearForegroundMessages();
-		if (!store.contains(ACCOUNT)) { return; }
-		save(withoutAssociation(store.edit()));
+		if (store.contains(ACCOUNT)) { save(withoutAssociation(store.edit())); }
+		clearMessageAlerts();
+	}
+
+	private void clearMessageAlerts() {
+		resetReceiptReadiness();
+		messages.clear();
+		if (banner != null) { banner.accept(null); }
 		NotificationManager notifications = context.getSystemService(NotificationManager.class);
 		for (StatusBarNotification active : notifications.getActiveNotifications()) {
 			String tag = active.getTag();
@@ -476,12 +489,6 @@ final class FairvoicePushRegistration {
 				notifications.cancel(tag, active.getId());
 			}
 		}
-	}
-
-	private void clearForegroundMessages() {
-		resetReceiptReadiness();
-		foreground.clear();
-		if (banner != null) { banner.accept(null); }
 	}
 
 	private static SharedPreferences.Editor withoutAssociation(SharedPreferences.Editor editor) {

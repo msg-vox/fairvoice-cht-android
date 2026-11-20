@@ -2,4 +2,5 @@
 <resources>
   <string name="incoming_messages_channel_name">Incoming messages</string>
   <string name="incoming_message_from">New message from %1$s</string>
+  <string name="incoming_message_public">New message</string>
 </resources>

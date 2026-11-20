@@ -12,8 +12,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Keeps foreground receipts until the WebApp acknowledges them and remembers their IDs for deduplication. */
-final class FairvoiceForegroundMessages {
+/** Deduplicates incoming alerts and retains foreground receipts until the WebApp acknowledges them. */
+final class FairvoiceMessageJournal {
 	private static final long ALERT_LIFETIME_MS = 5 * 60 * 1000L;
 	private static final int MAX_RECEIPTS = 512;
 	private static final String MESSAGE_ID = "message_id";
@@ -29,11 +29,11 @@ final class FairvoiceForegroundMessages {
 
 	private final SharedPreferences store;
 
-	FairvoiceForegroundMessages(Context context, String preferencesName) {
+	FairvoiceMessageJournal(Context context, String preferencesName) {
 		store = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE);
 	}
 
-	String record(Map<String, String> data, String binding, long sentAt, int ttl, long now) {
+	JSONObject record(Map<String, String> data, String binding, long sentAt, int ttl, long now, boolean foreground) {
 		if (!validPayload(data, binding) || sentAt <= 0 || ttl <= 0 || sentAt > now + ALERT_LIFETIME_MS) { return null; }
 		long expires = Math.min(now + ALERT_LIFETIME_MS, sentAt + ttl * 1000L);
 		if (now >= expires) { return null; }
@@ -48,8 +48,9 @@ final class FairvoiceForegroundMessages {
 			}
 			detail.put(DELIVERY_ID, UUID.randomUUID().toString());
 			JSONObject entry = new JSONObject().put(MESSAGE_ID, messageId).put(BINDING, binding)
-				.put(SEEN_UNTIL, now + ALERT_LIFETIME_MS).put(EXPIRES, expires).put(DETAIL, detail);
-			return store.edit().putString(messageId, entry.toString()).commit() ? data.get(SENDER_NAME) : null;
+				.put(SEEN_UNTIL, now + ALERT_LIFETIME_MS).put(EXPIRES, expires);
+			if (foreground) { entry.put(DETAIL, detail); }
+			return store.edit().putString(messageId, entry.toString()).commit() ? detail : null;
 		} catch (JSONException exception) {
 			throw new IllegalStateException(exception);
 		}
