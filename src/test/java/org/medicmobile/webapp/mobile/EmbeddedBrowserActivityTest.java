@@ -387,6 +387,20 @@ public class EmbeddedBrowserActivityTest {
 		}
 	}
 	@Test
+	public void warmNotificationTapDoesNotNavigateAsAnAppLink() {
+		Intent tap = spy(new Intent(FairvoiceMessagingService.OPEN_CONVERSATION, Uri.parse("https://example.com")));
+		scenarioRule.getScenario().onActivity(activity -> {
+			Intent original = activity.getIntent();
+			try {
+				activity.onNewIntent(tap);
+				verify(tap, never()).getData();
+			} finally {
+				activity.setIntent(original);
+			}
+		});
+	}
+
+	@Test
 	public void incomingMessageBannerDoesNotTakeFocusOrNavigate() {
 		scenarioRule.getScenario().onActivity(activity -> {
 			WebView webView = activity.findViewById(R.id.wbvMain);

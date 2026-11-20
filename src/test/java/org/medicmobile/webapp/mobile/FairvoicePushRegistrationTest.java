@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.content.Context;
+import android.content.Intent;
 import android.os.Looper;
 import android.webkit.WebView;
 
@@ -201,6 +202,91 @@ public class FairvoicePushRegistrationTest {
 			assertEquals(2, banners.size()); // One presentation and one dismissal.
 			assertTrue(replies.isEmpty());
 		}
+	}
+
+	@Test
+	public void coldTapWaitsThroughLoginAndRecreationAndWarmTapUsesCurrentDocument() throws JSONException {
+		registerAlice();
+		Intent coldTap = issueTap("cold");
+		registration = new FairvoicePushRegistration(context, PREFS);
+		WebView browser = mock(WebView.class);
+		when(browser.isShown()).thenReturn(true);
+		try (MockedStatic<WebViewFeature> feature = mockStatic(WebViewFeature.class);
+			MockedStatic<WebViewCompat> compat = mockStatic(WebViewCompat.class)) {
+			feature.when(() -> WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)).thenReturn(true);
+			registration.attach(browser, ORIGIN);
+			assertTrue(registration.handleNotificationTap(coldTap));
+			registration.pageStarted(browser, ORIGIN + "/medic/login");
+			registration.resume(browser, name -> {});
+			assertTrue(replies.isEmpty());
+
+			registration.detach(browser);
+			registration = new FairvoicePushRegistration(context, PREFS);
+			registration.attach(browser, ORIGIN);
+			registration.pageStarted(browser, ORIGIN);
+			registration.resume(browser, name -> {});
+			start(ALICE);
+			replies.clear();
+			ready("previous-binding");
+			assertTrue(replies.isEmpty());
+			ready(BINDING);
+			assertTapped("cold");
+
+			registration.handleNotificationTap(coldTap);
+			assertTrue(replies.isEmpty());
+			acknowledgeTap("cold", "retry");
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5));
+			assertTapped("cold");
+			acknowledgeTap("cold", "handled");
+			registration.handleNotificationTap(coldTap);
+			assertTrue(replies.isEmpty());
+
+			registration.handleNotificationTap(issueTap("warm"));
+			assertTapped("warm");
+			acknowledgeTap("warm", "discarded");
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5));
+			assertTrue(replies.isEmpty());
+			registration.detach(browser);
+		}
+	}
+
+	@Test
+	public void discardsQueuedTapWhenDifferentAccountSignsIn() throws JSONException {
+		registerAlice();
+		registration.handleNotificationTap(issueTap("old"));
+		start(BOB);
+		assertFalse(registration.matchesBinding(BINDING));
+		FairvoiceNotificationTaps taps = new FairvoiceNotificationTaps(context, PREFS + "-taps");
+		assertTrue(taps.pending(BINDING, System.currentTimeMillis()).isEmpty());
+	}
+
+	private Intent issueTap(String id) throws JSONException {
+		JSONObject detail = new JSONObject().put("recipient_binding", BINDING).put("delivery_id", id)
+			.put("sender_account_id", BOB);
+		FairvoiceNotificationTaps taps = new FairvoiceNotificationTaps(context, PREFS + "-taps");
+		assertTrue(taps.issue(detail, System.currentTimeMillis()));
+		// Only the native journal supplies routing details.
+		JSONObject extra = new JSONObject().put("delivery_id", id).put("sender_account_id", ALICE);
+		return new Intent(FairvoiceMessagingService.OPEN_CONVERSATION)
+			.putExtra(FairvoiceMessagingService.TAP_DETAIL, extra.toString());
+	}
+
+	private void ready(String binding) throws JSONException {
+		registration.handleMessage(new JSONObject().put("type", "ready").put("version", "1")
+			.put("account_id", ALICE).put("recipient_binding", binding), replies::add);
+	}
+
+	private void assertTapped(String id) throws JSONException {
+		JSONObject event = replies.remove();
+		assertEquals("tapped", event.getString("type"));
+		JSONObject detail = event.getJSONObject("detail");
+		assertEquals(id, detail.getString("delivery_id"));
+		assertEquals(BOB, detail.getString("sender_account_id"));
+	}
+
+	private void acknowledgeTap(String id, String status) throws JSONException {
+		registration.handleMessage(new JSONObject().put("type", "acknowledge").put("account_id", ALICE)
+			.put("recipient_binding", BINDING).put("delivery_id", id).put("status", status), replies::add);
 	}
 
 	@Test

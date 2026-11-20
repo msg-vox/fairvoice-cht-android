@@ -176,6 +176,7 @@ public class EmbeddedBrowserActivity extends Activity {
 
 		pushRegistration = FairvoicePushRegistration.in(this);
 		attachPushRegistration();
+		boolean notificationTap = pushRegistration.handleNotificationTap(getIntent());
 		enableUrlHandlers(container);
 
 		if (settings.allowsConfiguration()) {
@@ -189,7 +190,7 @@ public class EmbeddedBrowserActivity extends Activity {
 		if (fairvoiceLoginCoordinator != null && fairvoiceLoginCoordinator.initialize(container)) { return; }
 		String recentNavigation = settings.getLastUrl();
 		Intent appLinkIntent = getIntent();
-		Uri appLinkData = appLinkIntent.getData();
+		Uri appLinkData = notificationTap ? null : appLinkIntent.getData();
 		if (appLinkData != null) {
 			// The app has been opened via an app link.
 			browseTo(appLinkData);
@@ -206,7 +207,7 @@ public class EmbeddedBrowserActivity extends Activity {
 	protected void onNewIntent(Intent intent) {
 		super.onNewIntent(intent);
 		setIntent(intent);
-		if (container != null) { browseTo(intent.getData()); }
+		if (container != null && !pushRegistration.handleNotificationTap(intent)) { browseTo(intent.getData()); }
 	}
 
 	@SuppressWarnings("PMD.CallSuperFirst")

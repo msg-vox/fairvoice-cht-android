@@ -4,6 +4,7 @@ import static org.medicmobile.webapp.mobile.MedicLog.warn;
 
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Handler;
@@ -50,7 +51,7 @@ final class FairvoicePushRegistration {
 	private static final long MAX_GENERATION = 9007199254740991L;
 	private static final long REQUEST_TIMEOUT_MS = 10_000;
 	private static final long MAX_RETRY_MS = 60_000;
-	private static final long RECEIPT_RETRY_MS = 5_000;
+	private static final long DELIVERY_RETRY_MS = 5_000;
 	private static final char[] HEX = "0123456789abcdef".toCharArray();
 	private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -68,15 +69,17 @@ final class FairvoicePushRegistration {
 	private final Context context;
 	private final SharedPreferences store;
 	private final FairvoiceMessageJournal messages;
+	private final FairvoiceNotificationTaps taps;
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final Runnable retry = this::retryRegistration;
 	private final Runnable timeout = this::requestTimedOut;
-	private final Runnable retryReceipts = this::retryReceipts;
-	private final Set<String> dispatchedReceipts = new HashSet<>();
+	private final Runnable retryDeliveries = this::retryDeliveries;
+	private final Set<String> dispatchedDeliveries = new HashSet<>();
 	private volatile boolean storageFailed;
 	private WebView view;
 	private boolean listenerInstalled;
 	private boolean trustedPage;
+	private boolean signInPage;
 	private String deployment;
 	private String account;
 	private String latestToken;
@@ -84,8 +87,8 @@ final class FairvoicePushRegistration {
 	private boolean tokenReadPending;
 	private Consumer<JSONObject> reply;
 	private Consumer<String> banner;
-	private boolean receiptReady;
-	private boolean receiptRetryScheduled;
+	private boolean deliveryReady;
+	private boolean deliveryRetryScheduled;
 	private Request request;
 	private long retryMs = 1_000;
 
@@ -94,6 +97,7 @@ final class FairvoicePushRegistration {
 		// The application excludes shared preferences from cloud backup and device transfer.
 		store = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE);
 		messages = new FairvoiceMessageJournal(context, preferencesName + "-foreground");
+		taps = new FairvoiceNotificationTaps(context, preferencesName + "-taps");
 	}
 
 	void attach(WebView browser, String url) {
@@ -136,6 +140,7 @@ final class FairvoicePushRegistration {
 		listenerInstalled = false;
 		view = null;
 		trustedPage = false;
+		signInPage = false;
 		closeDocument();
 	}
 
@@ -144,33 +149,42 @@ final class FairvoicePushRegistration {
 		closeDocument();
 		String path = url == null ? null : Uri.parse(url).getPath();
 		boolean login = path != null && path.matches("(?:/[^/]+)?/login(?:/.*)?");
-		trustedPage = !deployment.isEmpty() && deployment.equals(originOf(url)) && !login;
-		if (!trustedPage) { clearAssociation(); }
+		boolean sameDeployment = !deployment.isEmpty() && deployment.equals(originOf(url));
+		signInPage = (sameDeployment && login) || (!sameDeployment && isSelectedAuthenticationOrigin(url));
+		trustedPage = sameDeployment && !signInPage;
+		if (!sameDeployment && !signInPage) { clearAssociation(); }
+	}
+
+	private boolean isSelectedAuthenticationOrigin(String url) {
+		if (!(SettingsStore.in(context) instanceof RoutedSettingsStore settings)
+			|| !originOf(settings.getAppUrl()).equals(deployment)) { return false; }
+		String authOrigin = settings.selected().authOrigin;
+		return authOrigin != null && authOrigin.equals(originOf(url));
 	}
 
 	void resume(WebView browser, Consumer<String> presenter) {
 		if (browser != view || browser == null) { return; }
 		banner = presenter;
 		if (reply != null) { retryRegistration(); }
-		flushReceipts();
+		flushDeliveries();
 	}
 
 	void pause(WebView browser) {
 		if (browser != view) { return; }
 		if (banner != null) { banner.accept(null); }
 		banner = null;
-		cancelReceiptRetry();
-		dispatchedReceipts.clear();
+		cancelDeliveryRetry();
+		dispatchedDeliveries.clear();
 	}
 
 	void windowVisible(WebView browser) {
-		if (browser == view) { flushReceipts(); }
+		if (browser == view) { flushDeliveries(); }
 	}
 
 	void receiveMessage(Map<String, String> data, long sentAt, int ttl) {
 		main.post(() -> {
 			String binding = data.get(BINDING);
-			if (!matchesBinding(binding)) { return; }
+			if (signInPage || !matchesBinding(binding)) { return; }
 			boolean foreground = isForeground();
 			if (!foreground) {
 				String configuredOrigin = originOf(SettingsStore.in(context).getAppUrl());
@@ -180,11 +194,27 @@ final class FairvoicePushRegistration {
 			if (detail == null) { return; }
 			if (foreground) {
 				banner.accept(detail.optString("sender_display_name"));
-				flushReceipts();
+				flushDeliveries();
 			} else {
-				FairvoiceMessagingService.showNotification(context, detail);
+				FairvoiceMessagingService.showNotification(context, detail, taps);
 			}
 		});
+	}
+
+	boolean handleNotificationTap(Intent intent) {
+		if (!FairvoiceMessagingService.OPEN_CONVERSATION.equals(intent.getAction())) { return false; }
+		String binding = store.getString(BINDING, "");
+		if (!matchesBinding(binding) || !store.getString(DEPLOYMENT, "").equals(deployment)) { return true; }
+		String payload = intent.getStringExtra(FairvoiceMessagingService.TAP_DETAIL);
+		if (payload == null) { return true; }
+		try {
+			String id = new JSONObject(payload).optString("delivery_id");
+			// The exported activity accepts only IDs already issued by this installation.
+			if (taps.activate(id, binding, System.currentTimeMillis())) { flushDeliveries(); }
+		} catch (JSONException ignored) {
+			warn(this, "Ignoring an invalid notification tap");
+		}
+		return true;
 	}
 
 	private boolean isForeground() {
@@ -227,69 +257,79 @@ final class FairvoicePushRegistration {
 				handleResult(message);
 				break;
 			case "ready":
-				readyForReceipts(message);
+				readyForDeliveries(message);
 				break;
 			case "acknowledge":
-				acknowledgeReceipt(message);
+				acknowledgeDelivery(message);
 				break;
 			default:
 				break;
 		}
 	}
 
-	private void readyForReceipts(JSONObject message) {
-		if (!"1".equals(message.optString("version")) || !isCurrentReceiptSession(message)) { return; }
-		receiptReady = true;
-		flushReceipts();
+	private void readyForDeliveries(JSONObject message) {
+		if (!"1".equals(message.optString("version")) || !isCurrentDeliverySession(message)) { return; }
+		deliveryReady = true;
+		flushDeliveries();
 	}
 
-	private boolean isCurrentReceiptSession(JSONObject message) {
+	private boolean isCurrentDeliverySession(JSONObject message) {
 		return account != null && account.equals(message.optString(ACCOUNT)) && matchesBinding(message.optString(BINDING));
 	}
 
-	private void acknowledgeReceipt(JSONObject message) {
-		if (!receiptReady || !isCurrentReceiptSession(message)) { return; }
+	private void acknowledgeDelivery(JSONObject message) {
+		if (!deliveryReady || !isCurrentDeliverySession(message)) { return; }
 		String deliveryId = message.optString("delivery_id");
-		if (messages.acknowledge(message.optString(BINDING), deliveryId,
-			message.optString("status"), System.currentTimeMillis())) {
-			dispatchedReceipts.remove(deliveryId);
+		String binding = message.optString(BINDING);
+		String status = message.optString("status");
+		long now = System.currentTimeMillis();
+		boolean terminal = "handled".equals(status) || "discarded".equals(status);
+		if (terminal && (messages.acknowledge(binding, deliveryId, status, now) || taps.acknowledge(deliveryId, binding, now))) {
+			dispatchedDeliveries.remove(deliveryId);
 		}
-		flushReceipts();
+		flushDeliveries();
 	}
 
-	private void flushReceipts() {
+	private void flushDeliveries() {
 		String binding = store.getString(BINDING, "");
-		if (!isForeground() || !receiptReady || reply == null || !matchesBinding(binding)) { return; }
-		List<JSONObject> pending = messages.pending(binding, System.currentTimeMillis());
-		for (JSONObject detail : pending) {
-			if (dispatchedReceipts.add(detail.optString("delivery_id"))) {
-				reply.accept(json("type", "received", "detail", detail));
+		if (!isForeground() || !deliveryReady || reply == null || !matchesBinding(binding)) { return; }
+		long now = System.currentTimeMillis();
+		List<JSONObject> receipts = messages.pending(binding, now);
+		List<JSONObject> pendingTaps = taps.pending(binding, now);
+		dispatchDeliveries("received", receipts);
+		dispatchDeliveries("tapped", pendingTaps);
+		if (receipts.isEmpty() && pendingTaps.isEmpty()) {
+			cancelDeliveryRetry();
+			dispatchedDeliveries.clear();
+		} else if (!deliveryRetryScheduled) {
+			deliveryRetryScheduled = true;
+			main.postDelayed(retryDeliveries, DELIVERY_RETRY_MS);
+		}
+	}
+
+	private void dispatchDeliveries(String type, List<JSONObject> deliveries) {
+		for (JSONObject detail : deliveries) {
+			if (dispatchedDeliveries.add(detail.optString("delivery_id"))) {
+				reply.accept(json("type", type, "detail", detail));
 			}
 		}
-		if (pending.isEmpty()) {
-			cancelReceiptRetry();
-			dispatchedReceipts.clear();
-		} else if (!receiptRetryScheduled) {
-			receiptRetryScheduled = true;
-			main.postDelayed(retryReceipts, RECEIPT_RETRY_MS);
-		}
 	}
 
-	private void retryReceipts() {
-		receiptRetryScheduled = false;
-		dispatchedReceipts.clear();
-		flushReceipts();
+	private void retryDeliveries() {
+		deliveryRetryScheduled = false;
+		dispatchedDeliveries.clear();
+		flushDeliveries();
 	}
 
-	private void resetReceiptReadiness() {
-		receiptReady = false;
-		dispatchedReceipts.clear();
-		cancelReceiptRetry();
+	private void resetDeliveryReadiness() {
+		deliveryReady = false;
+		dispatchedDeliveries.clear();
+		cancelDeliveryRetry();
 	}
 
-	private void cancelReceiptRetry() {
-		main.removeCallbacks(retryReceipts);
-		receiptRetryScheduled = false;
+	private void cancelDeliveryRetry() {
+		main.removeCallbacks(retryDeliveries);
+		deliveryRetryScheduled = false;
 	}
 
 	private void openSession(String accountId, Consumer<JSONObject> sender) {
@@ -452,7 +492,7 @@ final class FairvoicePushRegistration {
 	}
 
 	private void closeDocument() {
-		resetReceiptReadiness();
+		resetDeliveryReadiness();
 		clearRequest();
 		main.removeCallbacks(retry);
 		reply = null;
@@ -479,8 +519,9 @@ final class FairvoicePushRegistration {
 	}
 
 	private void clearMessageAlerts() {
-		resetReceiptReadiness();
+		resetDeliveryReadiness();
 		messages.clear();
+		taps.clear();
 		if (banner != null) { banner.accept(null); }
 		NotificationManager notifications = context.getSystemService(NotificationManager.class);
 		for (StatusBarNotification active : notifications.getActiveNotifications()) {

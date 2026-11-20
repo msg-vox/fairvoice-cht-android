@@ -45,14 +45,14 @@ public class FairvoiceMessagingService extends FirebaseMessagingService {
 		FairvoicePushRegistration.in(this).receiveMessage(message.getData(), message.getSentTime(), message.getTtl());
 	}
 
-	static void showNotification(Context context, JSONObject detail) {
+	static void showNotification(Context context, JSONObject detail, FairvoiceNotificationTaps taps) {
 		NotificationManager manager = context.getSystemService(NotificationManager.class);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 			&& ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
 				!= PackageManager.PERMISSION_GRANTED) {
 			return;
 		}
-		if (!manager.areNotificationsEnabled()) { return; }
+		if (!manager.areNotificationsEnabled() || !taps.issue(detail, System.currentTimeMillis())) { return; }
 
 		String conversation = new Uri.Builder()
 			.appendPath(detail.optString("recipient_binding"))
@@ -73,6 +73,7 @@ public class FairvoiceMessagingService extends FirebaseMessagingService {
 			.setPublicVersion(publicVersion.build())
 			.setContentIntent(pendingTap)
 			.setAutoCancel(true)
+			.setTimeoutAfter(FairvoiceNotificationTaps.LIFETIME_MS)
 			.build());
 	}
 
