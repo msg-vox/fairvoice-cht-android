@@ -1,0 +1,5 @@
+<resources>
+  <string name="app_name">Fairvoice Staging</string>
+  <string name="app_host">cht-staging.fairvoice.net</string>
+  <string name="login_routing_url" translatable="false">https://sms-idp.fairvoice.net/android/configuration.staging.json</string>
+</resources>
